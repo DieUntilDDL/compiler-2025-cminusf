@@ -38,8 +38,25 @@ void pass_node(char *text){
 ;	{pos_start = pos_end; pos_end += 1; pass_node(yytext); return SEMICOLON;}
 ,	{pos_start = pos_end; pos_end += 1; pass_node(yytext); return COMMA;}
  /* TODO: phase1. 请在这里补充其他的词法规则 */
-
-
+[ \t] {pos_end++;}
+\(    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return LPARENTHESE;}
+\)    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return RPARENTHESE;}
+\[    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return LBRACKET;}
+\]    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return RBRACKET;}
+\{    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return LBRACE;}
+\}    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return RBRACE;}
+\/\*([^*]|\*+[^/])*\*+\/ {}
+else  {pos_start = pos_end; pos_end += 4; pass_node(yytext); return ELSE;}
+if    {pos_start = pos_end; pos_end += 2; pass_node(yytext); return IF;}
+int   {pos_start = pos_end; pos_end += 3; pass_node(yytext); return INT;}
+return {pos_start = pos_end; pos_end += 6; pass_node(yytext); return RETURN;}
+void  {pos_start = pos_end; pos_end += 4; pass_node(yytext); return VOID;}
+while {pos_start = pos_end; pos_end += 5; pass_node(yytext); return WHILE;}
+float {pos_start = pos_end; pos_end += 5; pass_node(yytext); return FLOAT;}
+[a-zA-Z]+ {pos_start = pos_end; pos_end += strlen(yytext); pass_node(yytext); return IDENTIFIER;}
+[0-9]+ {pos_start = pos_end; pos_end += strlen(yytext); pass_node(yytext); return INTEGER;}
+[0-9]+\.|[0-9]*\.[0-9]+ {pos_start = pos_end; pos_end += strlen(yytext); pass_node(yytext); return FLOATPOINT;}
+\n {lines += 1;}
 . { pos_start = pos_end; pos_end++; return ERROR; }
 
  /****请在此补全所有flex的模式与动作  end******/
