@@ -1,8 +1,11 @@
 #include "ast.hpp"
+#include "syntax_analyzer.h"
 
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <stack>
+#include <string>
 
 #define _AST_NODE_ERROR_                                                       \
   std::cerr << "Abort due to node cast error."                                 \
@@ -104,8 +107,25 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
     */
     // TODO: 1.fill in the fields of ASTFunDeclaration
     // 1.1 flatten params
-
+    std::stack<syntax_tree_node *>
+        s;
+    auto list_ptr = n->children[3]->children[0];
+    if(list_ptr->children_num != 0){
+      while(list_ptr->children_num == 3){
+        s.push(list_ptr->children[2]);
+        list_ptr = list_ptr->children[0];
+      }
+      s.push(list_ptr->children[0]);
+      while(!s.empty()){
+        auto child_node = static_cast<ASTParam*>(transform_node_iter(s.top()));
+        auto child_node_shared = std::shared_ptr<ASTParam>(child_node);
+        node->params.push_back(child_node_shared);
+        s.pop();
+      }
+    }
     // 1.2 compound_stmt 字段填充
+    auto stmt_node = static_cast<ASTCompoundStmt*>(transform_node_iter(n->children[5]));
+    node->compound_stmt = std::shared_ptr<ASTCompoundStmt>(stmt_node);
 
     return node;
   } else if (_STR_EQ(n->name, "param")) {
@@ -132,9 +152,32 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
     */
     // local declarations
     // 2.1 flatten local declarations
-
+    std::stack<syntax_tree_node *>
+        s;
+    auto list_ptr = n->children[1];
+    while(list_ptr->children_num == 2){
+      s.push(list_ptr->children[1]);
+      list_ptr = list_ptr->children[0];
+    }
+    while(!s.empty()){
+      auto child_node = static_cast<ASTVarDeclaration*>(transform_node_iter(s.top()));
+      auto child_node_shared = std::shared_ptr<ASTVarDeclaration>(child_node);
+      node->local_declarations.push_back(child_node_shared);
+      s.pop();
+    }
     // statement list
     // 2.2 flatten statement-list
+    list_ptr = n->children[2];
+    while(list_ptr->children_num == 2){
+      s.push(list_ptr->children[1]);
+      list_ptr = list_ptr->children[0];
+    }
+    while(!s.empty()){
+      auto stmt_node = static_cast<ASTStatement*>(transform_node_iter(s.top()));
+      auto stmt_node_shared = std::shared_ptr<ASTStatement>(stmt_node);
+      node->statement_list.push_back(stmt_node_shared);
+      s.pop();
+    }
 
     return node;
   } else if (_STR_EQ(n->name, "statement")) {
@@ -158,11 +201,17 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
       expression, if_statement, else_statement
     */
     // 5.1 expresstion
-
+    auto expression_node = static_cast<ASTExpression*>(transform_node_iter(n->children[2]));
+    node->expression = std::shared_ptr<ASTExpression>(expression_node);
     // 5.2 if statement
-
+    auto if_statement = static_cast<ASTStatement*>(transform_node_iter(n->children[4]));
+    node->if_statement = std::shared_ptr<ASTStatement>(if_statement);
     // check whether this selection statement contains
     // 5.3 else structure
+    if(n->children_num == 7){
+      auto else_statement = static_cast<ASTStatement*>(transform_node_iter(n->children[6]));
+      node->else_statement = std::shared_ptr<ASTStatement>(else_statement);
+    }
 
     return node;
   } else if (_STR_EQ(n->name, "iteration-stmt")) {
@@ -248,7 +297,16 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
         additive-expression -> additive-expression addop term | term 
       */
       // additive_expression, term, op
-
+      auto add_exp = static_cast<ASTAdditiveExpression*>(transform_node_iter(n->children[0]));
+      node->additive_expression = std::shared_ptr<ASTAdditiveExpression>(add_exp);
+      auto term_node = static_cast<ASTTerm*>(transform_node_iter(n->children[2]));
+      node->term = std::shared_ptr<ASTTerm>(term_node);
+      if(_STR_EQ(n->children[1]->children[0]->name, "+")){
+        node->op = OP_PLUS;
+      }
+      else{
+        node->op = OP_MINUS;
+      }
     } else {
       auto term_node =
           static_cast<ASTTerm *>(transform_node_iter(n->children[0]));
@@ -295,9 +353,13 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
         integer -> INTEGER
       */
       if (_STR_EQ(name, "integer")) {
+        num_node->type = TYPE_INT;
+        num_node->i_val = std::stoi(n->children[i]->children[0]->name);
         // 3.1
 
       } else if (_STR_EQ(name, "float")) {
+        num_node->type = TYPE_FLOAT;
+        num_node->f_val = std::stof(n->children[i]->children[0]->name);
         // 3.2
 
       } else {
