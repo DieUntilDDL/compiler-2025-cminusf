@@ -1,8 +1,18 @@
 #include "ast.hpp"
+<<<<<<< HEAD
 
 #include <cstring>
 #include <iostream>
 #include <stack>
+=======
+#include "syntax_analyzer.h"
+
+#include <cstring>
+#include <iostream>
+#include <memory>
+#include <stack>
+#include <string>
+>>>>>>> lab1
 
 #define _AST_NODE_ERROR_                                                       \
   std::cerr << "Abort due to node cast error."                                 \
@@ -104,8 +114,30 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
     */
     // TODO: 1.fill in the fields of ASTFunDeclaration
     // 1.1 flatten params
+<<<<<<< HEAD
 
     // 1.2 compound_stmt 字段填充
+=======
+    std::stack<syntax_tree_node *>
+        s;
+    auto list_ptr = n->children[3]->children[0];
+    if(list_ptr->children_num != 0){
+      while(list_ptr->children_num == 3){
+        s.push(list_ptr->children[2]);
+        list_ptr = list_ptr->children[0];
+      }
+      s.push(list_ptr->children[0]);
+      while(!s.empty()){
+        auto child_node = static_cast<ASTParam*>(transform_node_iter(s.top()));
+        auto child_node_shared = std::shared_ptr<ASTParam>(child_node);
+        node->params.push_back(child_node_shared);
+        s.pop();
+      }
+    }
+    // 1.2 compound_stmt 字段填充
+    auto stmt_node = static_cast<ASTCompoundStmt*>(transform_node_iter(n->children[5]));
+    node->compound_stmt = std::shared_ptr<ASTCompoundStmt>(stmt_node);
+>>>>>>> lab1
 
     return node;
   } else if (_STR_EQ(n->name, "param")) {
@@ -132,9 +164,38 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
     */
     // local declarations
     // 2.1 flatten local declarations
+<<<<<<< HEAD
 
     // statement list
     // 2.2 flatten statement-list
+=======
+    std::stack<syntax_tree_node *>
+        s;
+    auto list_ptr = n->children[1];
+    while(list_ptr->children_num == 2){
+      s.push(list_ptr->children[1]);
+      list_ptr = list_ptr->children[0];
+    }
+    while(!s.empty()){
+      auto child_node = static_cast<ASTVarDeclaration*>(transform_node_iter(s.top()));
+      auto child_node_shared = std::shared_ptr<ASTVarDeclaration>(child_node);
+      node->local_declarations.push_back(child_node_shared);
+      s.pop();
+    }
+    // statement list
+    // 2.2 flatten statement-list
+    list_ptr = n->children[2];
+    while(list_ptr->children_num == 2){
+      s.push(list_ptr->children[1]);
+      list_ptr = list_ptr->children[0];
+    }
+    while(!s.empty()){
+      auto stmt_node = static_cast<ASTStatement*>(transform_node_iter(s.top()));
+      auto stmt_node_shared = std::shared_ptr<ASTStatement>(stmt_node);
+      node->statement_list.push_back(stmt_node_shared);
+      s.pop();
+    }
+>>>>>>> lab1
 
     return node;
   } else if (_STR_EQ(n->name, "statement")) {
@@ -158,11 +219,25 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
       expression, if_statement, else_statement
     */
     // 5.1 expresstion
+<<<<<<< HEAD
 
     // 5.2 if statement
 
     // check whether this selection statement contains
     // 5.3 else structure
+=======
+    auto expression_node = static_cast<ASTExpression*>(transform_node_iter(n->children[2]));
+    node->expression = std::shared_ptr<ASTExpression>(expression_node);
+    // 5.2 if statement
+    auto if_statement = static_cast<ASTStatement*>(transform_node_iter(n->children[4]));
+    node->if_statement = std::shared_ptr<ASTStatement>(if_statement);
+    // check whether this selection statement contains
+    // 5.3 else structure
+    if(n->children_num == 7){
+      auto else_statement = static_cast<ASTStatement*>(transform_node_iter(n->children[6]));
+      node->else_statement = std::shared_ptr<ASTStatement>(else_statement);
+    }
+>>>>>>> lab1
 
     return node;
   } else if (_STR_EQ(n->name, "iteration-stmt")) {
@@ -248,7 +323,20 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
         additive-expression -> additive-expression addop term | term 
       */
       // additive_expression, term, op
+<<<<<<< HEAD
 
+=======
+      auto add_exp = static_cast<ASTAdditiveExpression*>(transform_node_iter(n->children[0]));
+      node->additive_expression = std::shared_ptr<ASTAdditiveExpression>(add_exp);
+      auto term_node = static_cast<ASTTerm*>(transform_node_iter(n->children[2]));
+      node->term = std::shared_ptr<ASTTerm>(term_node);
+      if(_STR_EQ(n->children[1]->children[0]->name, "+")){
+        node->op = OP_PLUS;
+      }
+      else{
+        node->op = OP_MINUS;
+      }
+>>>>>>> lab1
     } else {
       auto term_node =
           static_cast<ASTTerm *>(transform_node_iter(n->children[0]));
@@ -295,9 +383,19 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
         integer -> INTEGER
       */
       if (_STR_EQ(name, "integer")) {
+<<<<<<< HEAD
         // 3.1
 
       } else if (_STR_EQ(name, "float")) {
+=======
+        num_node->type = TYPE_INT;
+        num_node->i_val = std::stoi(n->children[i]->children[0]->name);
+        // 3.1
+
+      } else if (_STR_EQ(name, "float")) {
+        num_node->type = TYPE_FLOAT;
+        num_node->f_val = std::stof(n->children[i]->children[0]->name);
+>>>>>>> lab1
         // 3.2
 
       } else {
@@ -333,6 +431,7 @@ ASTNode *AST::transform_node_iter(syntax_tree_node *n) {
   }
 }
 
+<<<<<<< HEAD
 Value* ASTProgram::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
 Value* ASTNum::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
 Value* ASTVarDeclaration::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
@@ -589,4 +688,264 @@ Value* ASTPrinter::visit(ASTCall &node) {
     }
     remove_depth();
     return nullptr;
+=======
+void ASTProgram::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTNum::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTVarDeclaration::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTFunDeclaration::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTParam::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTCompoundStmt::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTExpressionStmt::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTSelectionStmt::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTIterationStmt::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTReturnStmt::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTAssignExpression::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTSimpleExpression::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTAdditiveExpression::accept(ASTVisitor &visitor) {
+  return visitor.visit(*this);
+}
+void ASTVar::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTTerm::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+void ASTCall::accept(ASTVisitor &visitor) { return visitor.visit(*this); }
+
+// NOTE: 打印AST的相关接口，无需修改
+
+#define _DEBUG_PRINT_N_(N)                                                     \
+  { std::cout << std::string(N, '-'); }
+
+void ASTPrinter::visit(ASTProgram &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "program" << std::endl;
+  add_depth();
+  for (auto decl : node.declarations) {
+    decl->accept(*this);
+  }
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTNum &node) {
+  _DEBUG_PRINT_N_(depth);
+  if (node.type == TYPE_INT) {
+    std::cout << "num (int): " << node.i_val << std::endl;
+  } else if (node.type == TYPE_FLOAT) {
+    std::cout << "num (float): " << node.f_val << std::endl;
+  } else {
+    _AST_NODE_ERROR_
+  }
+}
+
+void ASTPrinter::visit(ASTVarDeclaration &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "var-declaration: " << node.id;
+  if (node.num != nullptr) {
+    std::cout << "[]" << std::endl;
+    add_depth();
+    node.num->accept(*this);
+    remove_depth();
+    return;
+  }
+  std::cout << std::endl;
+}
+
+void ASTPrinter::visit(ASTFunDeclaration &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "fun-declaration: " << node.id << std::endl;
+  add_depth();
+  for (auto param : node.params) {
+    param->accept(*this);
+  }
+
+  node.compound_stmt->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTParam &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "param: " << node.id;
+  if (node.isarray)
+    std::cout << "[]";
+  std::cout << std::endl;
+}
+
+void ASTPrinter::visit(ASTCompoundStmt &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "compound-stmt" << std::endl;
+  add_depth();
+  for (auto decl : node.local_declarations) {
+    decl->accept(*this);
+  }
+
+  for (auto stmt : node.statement_list) {
+    stmt->accept(*this);
+  }
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTExpressionStmt &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "expression-stmt" << std::endl;
+  add_depth();
+  if (node.expression != nullptr)
+    node.expression->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTSelectionStmt &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "selection-stmt" << std::endl;
+  add_depth();
+  node.expression->accept(*this);
+  node.if_statement->accept(*this);
+  if (node.else_statement != nullptr)
+    node.else_statement->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTIterationStmt &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "iteration-stmt" << std::endl;
+  add_depth();
+  node.expression->accept(*this);
+  node.statement->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTReturnStmt &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "return-stmt";
+  if (node.expression == nullptr) {
+    std::cout << ": void" << std::endl;
+  } else {
+    std::cout << std::endl;
+    add_depth();
+    node.expression->accept(*this);
+    remove_depth();
+  }
+}
+
+void ASTPrinter::visit(ASTAssignExpression &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "assign-expression" << std::endl;
+  add_depth();
+  node.var->accept(*this);
+  node.expression->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTSimpleExpression &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "simple-expression";
+  if (node.additive_expression_r == nullptr) {
+    std::cout << std::endl;
+  } else {
+    std::cout << ": ";
+    if (node.op == OP_LT) {
+      std::cout << "<";
+    } else if (node.op == OP_LE) {
+      std::cout << "<=";
+    } else if (node.op == OP_GE) {
+      std::cout << ">=";
+    } else if (node.op == OP_GT) {
+      std::cout << ">";
+    } else if (node.op == OP_EQ) {
+      std::cout << "==";
+    } else if (node.op == OP_NEQ) {
+      std::cout << "!=";
+    } else {
+      std::abort();
+    }
+    std::cout << std::endl;
+  }
+  add_depth();
+  node.additive_expression_l->accept(*this);
+  if (node.additive_expression_r != nullptr)
+    node.additive_expression_r->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTAdditiveExpression &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "additive-expression";
+  if (node.additive_expression == nullptr) {
+    std::cout << std::endl;
+  } else {
+    std::cout << ": ";
+    if (node.op == OP_PLUS) {
+      std::cout << "+";
+    } else if (node.op == OP_MINUS) {
+      std::cout << "-";
+    } else {
+      std::abort();
+    }
+    std::cout << std::endl;
+  }
+  add_depth();
+  if (node.additive_expression != nullptr)
+    node.additive_expression->accept(*this);
+  node.term->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTVar &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "var: " << node.id;
+  if (node.expression != nullptr) {
+    std::cout << "[]" << std::endl;
+    add_depth();
+    node.expression->accept(*this);
+    remove_depth();
+    return;
+  }
+  std::cout << std::endl;
+}
+
+void ASTPrinter::visit(ASTTerm &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "term";
+  if (node.term == nullptr) {
+    std::cout << std::endl;
+  } else {
+    std::cout << ": ";
+    if (node.op == OP_MUL) {
+      std::cout << "*";
+    } else if (node.op == OP_DIV) {
+      std::cout << "/";
+    } else {
+      std::abort();
+    }
+    std::cout << std::endl;
+  }
+  add_depth();
+  if (node.term != nullptr)
+    node.term->accept(*this);
+
+  node.factor->accept(*this);
+  remove_depth();
+}
+
+void ASTPrinter::visit(ASTCall &node) {
+  _DEBUG_PRINT_N_(depth);
+  std::cout << "call: " << node.id << "()" << std::endl;
+  add_depth();
+  for (auto arg : node.args) {
+    arg->accept(*this);
+  }
+  remove_depth();
+>>>>>>> lab1
 }
