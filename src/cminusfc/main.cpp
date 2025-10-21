@@ -1,50 +1,29 @@
-<<<<<<< HEAD
 #include "Module.hpp"
 #include "ast.hpp"
 #include "cminusf_builder.hpp"
 
 #include <filesystem>
 #include <fstream>
-=======
-#include "ast.hpp"
-
-#include <filesystem>
->>>>>>> lab1
 #include <iostream>
 #include <string>
 
 using std::string;
 using std::operator""s;
 
-<<<<<<< HEAD
 struct Config {
-=======
-struct Config
-{
->>>>>>> lab1
     string exe_name; // compiler exe name
     std::filesystem::path input_file;
     std::filesystem::path output_file;
 
     bool emitast{false};
-<<<<<<< HEAD
     bool emitllvm{false};
 
     Config(int argc, char **argv) : argc(argc), argv(argv) {
-=======
-
-    Config(int argc, char **argv) : argc(argc), argv(argv)
-    {
->>>>>>> lab1
         parse_cmd_line();
         check();
     }
 
-<<<<<<< HEAD
   private:
-=======
-private:
->>>>>>> lab1
     int argc{-1};
     char **argv{nullptr};
 
@@ -55,7 +34,6 @@ private:
     void print_err(const string &msg) const;
 };
 
-<<<<<<< HEAD
 int main(int argc, char **argv) {
     Config config(argc, argv);
 
@@ -81,20 +59,10 @@ int main(int argc, char **argv) {
 
         // TODO: lab3 lab4 (IR optimization or codegen)
     }
-=======
-int main(int argc, char **argv)
-{
-    Config config(argc, argv);
-    auto syntax_tree = parse(config.input_file.c_str());
-    auto ast = AST(syntax_tree);
-    ASTPrinter printer;
-    ast.run_visitor(printer);
->>>>>>> lab1
 
     return 0;
 }
 
-<<<<<<< HEAD
 void Config::parse_cmd_line() {
     exe_name = argv[0];
     for (int i = 1; i < argc; ++i) {
@@ -115,41 +83,6 @@ void Config::parse_cmd_line() {
             if (input_file.empty()) {
                 input_file = argv[i];
             } else {
-=======
-void Config::parse_cmd_line()
-{
-    exe_name = argv[0];
-    for (int i = 1; i < argc; ++i)
-    {
-        if (argv[i] == "-h"s || argv[i] == "--help"s)
-        {
-            print_help();
-        }
-        else if (argv[i] == "-o"s)
-        {
-            if (output_file.empty() && i + 1 < argc)
-            {
-                output_file = argv[i + 1];
-                i += 1;
-            }
-            else
-            {
-                print_err("bad output file");
-            }
-        }
-        else if (argv[i] == "-emit-ast"s)
-        {
-            emitast = true;
-        }
-        else
-        {
-            if (input_file.empty())
-            {
-                input_file = argv[i];
-            }
-            else
-            {
->>>>>>> lab1
                 string err =
                     "unrecognized command-line option \'"s + argv[i] + "\'"s;
                 print_err(err);
@@ -158,7 +91,6 @@ void Config::parse_cmd_line()
     }
 }
 
-<<<<<<< HEAD
 void Config::check() {
     if (input_file.empty()) {
         print_err("no input file");
@@ -169,30 +101,11 @@ void Config::check() {
     }
 	*/
     if (output_file.empty()) {
-=======
-void Config::check()
-{
-    if (input_file.empty())
-    {
-        print_err("no input file");
-    }
-    if (input_file.extension() != ".cminus")
-    {
-        print_err("file format not recognized");
-    }
-    if (output_file.empty())
-    {
->>>>>>> lab1
         output_file = input_file.stem();
     }
 }
 
-<<<<<<< HEAD
 void Config::print_help() const {
-=======
-void Config::print_help() const
-{
->>>>>>> lab1
     std::cout << "Usage: " << exe_name
               << " [-h|--help] [-o <target-file>] [-mem2reg] [-emit-llvm] [-S] "
                  "<input-file>"
@@ -200,12 +113,7 @@ void Config::print_help() const
     exit(0);
 }
 
-<<<<<<< HEAD
 void Config::print_err(const string &msg) const {
-=======
-void Config::print_err(const string &msg) const
-{
->>>>>>> lab1
     std::cout << exe_name << ": " << msg << std::endl;
     exit(-1);
 }

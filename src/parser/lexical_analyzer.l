@@ -38,10 +38,6 @@ void pass_node(char *text){
 ;	{pos_start = pos_end; pos_end += 1; pass_node(yytext); return SEMICOLON;}
 ,	{pos_start = pos_end; pos_end += 1; pass_node(yytext); return COMMA;}
  /* TODO: phase1. 请在这里补充其他的词法规则 */
-<<<<<<< HEAD
-
-
-=======
 [ \t] {pos_end++;}
 \(    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return LPARENTHESE;}
 \)    {pos_start = pos_end; pos_end += 1; pass_node(yytext); return RPARENTHESE;}
@@ -61,7 +57,6 @@ float {pos_start = pos_end; pos_end += 5; pass_node(yytext); return FLOAT;}
 [0-9]+ {pos_start = pos_end; pos_end += strlen(yytext); pass_node(yytext); return INTEGER;}
 [0-9]+\.|[0-9]*\.[0-9]+ {pos_start = pos_end; pos_end += strlen(yytext); pass_node(yytext); return FLOATPOINT;}
 \n {lines += 1;}
->>>>>>> lab1
 . { pos_start = pos_end; pos_end++; return ERROR; }
 
  /****请在此补全所有flex的模式与动作  end******/

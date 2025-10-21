@@ -124,9 +124,6 @@ statement-list 	: 	statement-list statement {$$ = node( "statement-list", 2, $1,
 | 	{$$ = node( "statement-list",0);}
                     ;
 // TODO: phase1. 补充其他的文法产生式逻辑
-<<<<<<< HEAD
-
-=======
 statement   :   expression-stmt {$$ = node("statement", 1, $1);}
             |   compound-stmt {$$ = node("statement", 1, $1);}
             |   selection-stmt {$$ = node("statement", 1, $1);}
@@ -209,7 +206,6 @@ args    :   arg-list {$$ = node("args", 1, $1);}
 arg-list    :   arg-list COMMA expression {$$ = node("arg-list", 3, $1, $2, $3);}
             |   expression {$$ = node("arg-list", 1, $1);}
                 ;
->>>>>>> lab1
 %%
 
 /// The error reporting function.
