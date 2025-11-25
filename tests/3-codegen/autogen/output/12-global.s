@@ -17,8 +17,8 @@ randomLCG:
 .randomLCG_label_entry:
 # %op0 = load i32, i32* @seed
 	la.local $t0, seed
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -20
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -20
 # %op1 = mul i32 %op0, 1103515245
 	ld.w $t0, $fp, -20
 	lu12i.w $t1, 269412
@@ -37,12 +37,12 @@ randomLCG:
 	st.w $t1, $t0, 0
 # %op3 = load i32, i32* @seed
 	la.local $t0, seed
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -32
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -32
 # ret i32 %op3
 	ld.w $a0, $fp, -32
-	b randomLCG_exit
-randomLCG_exit:
+	b func_exit_randomLCG
+func_exit_randomLCG:
 	addi.d $sp, $sp, 32
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16
@@ -65,32 +65,31 @@ randBin:
 	st.b $t2, $fp, -21
 # %op2 = zext i1 %op1 to i32
 	ld.b $t0, $fp, -21
-	bstrpick.w $t0, $t0, 0, 0
 	st.w $t0, $fp, -25
 # %op3 = icmp ne i32 %op2, 0
 	ld.w $t0, $fp, -25
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltu $t2, $zero, $t2
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
 	st.b $t2, $fp, -26
 # br i1 %op3, label %label4, label %label6
 	ld.b $t0, $fp, -26
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .randBin_label4
+	bnez $t0, .randBin_label4
 	b .randBin_label6
 .randBin_label4:
 # ret i32 1
 	addi.w $a0, $zero, 1
-	b randBin_exit
+	b func_exit_randBin
 .randBin_label5:
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b randBin_exit
+	b func_exit_randBin
 .randBin_label6:
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b randBin_exit
-randBin_exit:
+	b func_exit_randBin
+func_exit_randBin:
 	addi.d $sp, $sp, 32
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16
@@ -104,10 +103,18 @@ returnToZeroSteps:
 	addi.d $sp, $sp, -96
 .returnToZeroSteps_label_entry:
 # %op0 = alloca i32
-	addi.d $t0, $fp, -28
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4068
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # %op1 = alloca i32
-	addi.d $t0, $fp, -40
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4056
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -36
 # store i32 0, i32* %op0
 	ld.d $t0, $fp, -24
@@ -122,8 +129,8 @@ returnToZeroSteps:
 .returnToZeroSteps_label2:
 # %op3 = load i32, i32* %op1
 	ld.d $t0, $fp, -36
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -44
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -44
 # %op4 = icmp slt i32 %op3, 20
 	ld.w $t0, $fp, -44
 	addi.w $t1, $zero, 20
@@ -131,18 +138,17 @@ returnToZeroSteps:
 	st.b $t2, $fp, -45
 # %op5 = zext i1 %op4 to i32
 	ld.b $t0, $fp, -45
-	bstrpick.w $t0, $t0, 0, 0
 	st.w $t0, $fp, -49
 # %op6 = icmp ne i32 %op5, 0
 	ld.w $t0, $fp, -49
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltu $t2, $zero, $t2
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
 	st.b $t2, $fp, -50
 # br i1 %op6, label %label7, label %label10
 	ld.b $t0, $fp, -50
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .returnToZeroSteps_label7
+	bnez $t0, .returnToZeroSteps_label7
 	b .returnToZeroSteps_label10
 .returnToZeroSteps_label7:
 # %op8 = call i32 @randBin()
@@ -151,23 +157,23 @@ returnToZeroSteps:
 # %op9 = icmp ne i32 %op8, 0
 	ld.w $t0, $fp, -54
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltu $t2, $zero, $t2
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
 	st.b $t2, $fp, -55
 # br i1 %op9, label %label11, label %label21
 	ld.b $t0, $fp, -55
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .returnToZeroSteps_label11
+	bnez $t0, .returnToZeroSteps_label11
 	b .returnToZeroSteps_label21
 .returnToZeroSteps_label10:
 # ret i32 20
 	addi.w $a0, $zero, 20
-	b returnToZeroSteps_exit
+	b func_exit_returnToZeroSteps
 .returnToZeroSteps_label11:
 # %op12 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -59
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -59
 # %op13 = add i32 %op12, 1
 	ld.w $t0, $fp, -59
 	addi.w $t1, $zero, 1
@@ -182,8 +188,8 @@ returnToZeroSteps:
 .returnToZeroSteps_label14:
 # %op15 = load i32, i32* %op1
 	ld.d $t0, $fp, -36
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -67
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -67
 # %op16 = add i32 %op15, 1
 	ld.w $t0, $fp, -67
 	addi.w $t1, $zero, 1
@@ -195,34 +201,35 @@ returnToZeroSteps:
 	st.w $t1, $t0, 0
 # %op17 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -75
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -75
 # %op18 = icmp eq i32 %op17, 0
 	ld.w $t0, $fp, -75
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltui $t2, $t2, 1
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
+	xori $t2, $t2, 1
 	st.b $t2, $fp, -76
 # %op19 = zext i1 %op18 to i32
 	ld.b $t0, $fp, -76
-	bstrpick.w $t0, $t0, 0, 0
 	st.w $t0, $fp, -80
 # %op20 = icmp ne i32 %op19, 0
 	ld.w $t0, $fp, -80
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltu $t2, $zero, $t2
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
 	st.b $t2, $fp, -81
 # br i1 %op20, label %label24, label %label26
 	ld.b $t0, $fp, -81
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .returnToZeroSteps_label24
+	bnez $t0, .returnToZeroSteps_label24
 	b .returnToZeroSteps_label26
 .returnToZeroSteps_label21:
 # %op22 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -85
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -85
 # %op23 = sub i32 %op22, 1
 	ld.w $t0, $fp, -85
 	addi.w $t1, $zero, 1
@@ -237,15 +244,15 @@ returnToZeroSteps:
 .returnToZeroSteps_label24:
 # %op25 = load i32, i32* %op1
 	ld.d $t0, $fp, -36
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -93
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -93
 # ret i32 %op25
 	ld.w $a0, $fp, -93
-	b returnToZeroSteps_exit
+	b func_exit_returnToZeroSteps
 .returnToZeroSteps_label26:
 # br label %label2
 	b .returnToZeroSteps_label2
-returnToZeroSteps_exit:
+func_exit_returnToZeroSteps:
 	addi.d $sp, $sp, 96
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16
@@ -259,7 +266,11 @@ main:
 	addi.d $sp, $sp, -64
 .main_label_entry:
 # %op0 = alloca i32
-	addi.d $t0, $fp, -28
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4068
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # store i32 0, i32* %op0
 	ld.d $t0, $fp, -24
@@ -275,8 +286,8 @@ main:
 .main_label1:
 # %op2 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -32
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -32
 # %op3 = icmp slt i32 %op2, 20
 	ld.w $t0, $fp, -32
 	addi.w $t1, $zero, 20
@@ -284,18 +295,17 @@ main:
 	st.b $t2, $fp, -33
 # %op4 = zext i1 %op3 to i32
 	ld.b $t0, $fp, -33
-	bstrpick.w $t0, $t0, 0, 0
 	st.w $t0, $fp, -37
 # %op5 = icmp ne i32 %op4, 0
 	ld.w $t0, $fp, -37
 	addi.w $t1, $zero, 0
-	xor $t2, $t0, $t1
-	sltu $t2, $zero, $t2
+	slt $t2, $t0, $t1
+	slt $t3, $t1, $t0
+	or $t2, $t2, $t3
 	st.b $t2, $fp, -38
 # br i1 %op5, label %label6, label %label10
 	ld.b $t0, $fp, -38
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label6
+	bnez $t0, .main_label6
 	b .main_label10
 .main_label6:
 # %op7 = call i32 @returnToZeroSteps()
@@ -306,8 +316,8 @@ main:
 	bl output
 # %op8 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -46
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -46
 # %op9 = add i32 %op8, 1
 	ld.w $t0, $fp, -46
 	addi.w $t1, $zero, 1
@@ -322,8 +332,8 @@ main:
 .main_label10:
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 64
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16

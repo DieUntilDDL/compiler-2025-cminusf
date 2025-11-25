@@ -8,13 +8,25 @@ main:
 	addi.d $sp, $sp, -80
 .main_label_entry:
 # %op0 = alloca float
-	addi.d $t0, $fp, -28
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4068
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # %op1 = alloca float
-	addi.d $t0, $fp, -40
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4056
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -36
 # %op2 = alloca float
-	addi.d $t0, $fp, -52
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4044
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -48
 # store float 0x3ff19999a0000000, float* %op0
 	ld.d $t0, $fp, -24
@@ -61,8 +73,8 @@ main:
 	bl outputFloat
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 80
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16

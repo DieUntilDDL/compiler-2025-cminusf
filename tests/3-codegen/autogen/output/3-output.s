@@ -16,8 +16,8 @@ main:
 	bl output
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 16
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16

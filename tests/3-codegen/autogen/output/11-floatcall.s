@@ -10,21 +10,33 @@ mod:
 	fst.s $fa1, $fp, -24
 .mod_label_entry:
 # %op2 = alloca float
-	addi.d $t0, $fp, -36
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4060
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -32
 # store float %arg0, float* %op2
 	ld.d $t0, $fp, -32
 	fld.s $ft0, $fp, -20
 	fst.s $ft0, $t0, 0
 # %op3 = alloca float
-	addi.d $t0, $fp, -48
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4048
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -44
 # store float %arg1, float* %op3
 	ld.d $t0, $fp, -44
 	fld.s $ft0, $fp, -24
 	fst.s $ft0, $t0, 0
 # %op4 = alloca i32
-	addi.d $t0, $fp, -60
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4036
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -56
 # %op5 = load float, float* %op2
 	ld.d $t0, $fp, -32
@@ -40,8 +52,8 @@ mod:
 	fdiv.s $ft2, $ft0, $ft1
 	fst.s $ft2, $fp, -72
 # %op8 = fptosi float %op7 to i32
-	fld.s $ft0, $fp, -72
-	ftintrz.w.s $ft0, $ft0
+	fld.s $ft1, $fp, -72
+	ftintrz.w.s $ft0, $ft1
 	movfr2gr.s $t0, $ft0
 	st.w $t0, $fp, -76
 # store i32 %op8, i32* %op4
@@ -54,8 +66,8 @@ mod:
 	fst.s $ft0, $fp, -80
 # %op10 = load i32, i32* %op4
 	ld.d $t0, $fp, -56
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -84
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -84
 # %op11 = load float, float* %op3
 	ld.d $t0, $fp, -44
 	fld.s $ft0, $t0, 0
@@ -63,8 +75,8 @@ mod:
 # %op12 = sitofp i32 %op10 to float
 	ld.w $t0, $fp, -84
 	movgr2fr.w $ft0, $t0
-	ffint.s.w $ft0, $ft0
-	fst.s $ft0, $fp, -92
+	ffint.s.w $ft1, $ft0
+	fst.s $ft1, $fp, -92
 # %op13 = fmul float %op12, %op11
 	fld.s $ft0, $fp, -92
 	fld.s $ft1, $fp, -88
@@ -77,8 +89,8 @@ mod:
 	fst.s $ft2, $fp, -100
 # ret float %op14
 	fld.s $fa0, $fp, -100
-	b mod_exit
-mod_exit:
+	b func_exit_mod
+func_exit_mod:
 	addi.d $sp, $sp, 112
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16
@@ -92,10 +104,18 @@ main:
 	addi.d $sp, $sp, -64
 .main_label_entry:
 # %op0 = alloca float
-	addi.d $t0, $fp, -28
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4068
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # %op1 = alloca float
-	addi.d $t0, $fp, -40
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4056
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -36
 # store float 0x4026666660000000, float* %op0
 	ld.d $t0, $fp, -24
@@ -127,8 +147,8 @@ main:
 	bl outputFloat
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 64
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16

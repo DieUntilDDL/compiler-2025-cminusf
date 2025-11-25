@@ -8,13 +8,25 @@ main:
 	addi.d $sp, $sp, -80
 .main_label_entry:
 # %op0 = alloca i32
-	addi.d $t0, $fp, -28
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4068
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # %op1 = alloca i32
-	addi.d $t0, $fp, -40
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4056
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -36
 # %op2 = alloca i32
-	addi.d $t0, $fp, -52
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4044
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -48
 # store i32 23, i32* %op0
 	ld.d $t0, $fp, -24
@@ -30,16 +42,16 @@ main:
 	st.w $t1, $t0, 0
 # %op3 = load i32, i32* %op0
 	ld.d $t0, $fp, -24
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -56
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -56
 # %op4 = load i32, i32* %op1
 	ld.d $t0, $fp, -36
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -60
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -60
 # %op5 = load i32, i32* %op2
 	ld.d $t0, $fp, -48
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -64
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -64
 # %op6 = mul i32 %op4, %op5
 	ld.w $t0, $fp, -60
 	ld.w $t1, $fp, -64
@@ -52,8 +64,8 @@ main:
 	st.w $t2, $fp, -72
 # ret i32 %op7
 	ld.w $a0, $fp, -72
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 80
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16

@@ -1,6 +1,13 @@
 #include "CodeGen.hpp"
 
+#include "ASMInstruction.hpp"
+#include "BasicBlock.hpp"
 #include "CodeGenUtil.hpp"
+#include "Instruction.hpp"
+#include "Register.hpp"
+#include "Type.hpp"
+#include <cassert>
+#include <string>
 
 void CodeGen::allocate() {
     // 备份 $ra $fp
@@ -215,21 +222,51 @@ void CodeGen::gen_prologue() {
 }
 
 void CodeGen::gen_epilogue() {
-    // TODO 根据你的理解设定函数的 epilogue
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 根据你的理解设定函数的 epilogue
+    auto exit_name = "func_exit_" + context.func->get_name();
+    append_inst(exit_name, ASMInstruction::Label);
+    // 释放栈帧空间
+    append_inst("addi.d", {"$sp", "$sp", std::to_string(context.frame_size)});
+    // 恢复 ra
+    append_inst("ld.d $ra, $sp, -8");
+    // 恢复 fp
+    append_inst("ld.d $fp, $sp, -16");
+    // 返回
+    append_inst("jr $ra");
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 
 void CodeGen::gen_ret() {
-    // TODO 函数返回，思考如何处理返回值、寄存器备份，如何返回调用者地址
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 函数返回，思考如何处理返回值、寄存器备份，如何返回调用者地址
+    auto *ret_inst = static_cast<ReturnInst *>(context.inst);
+    if(ret_inst->is_void_ret()){
+        append_inst("addi.w", {"$a0", "$zero", std::to_string(0)});
+    }
+    else{
+        auto *ret_op = ret_inst->get_operand(0);
+        if(ret_op->get_type()->is_float_type()){
+            load_to_freg(ret_op, FReg::fa(0));
+        }
+        else{
+            load_to_greg(ret_op, Reg::a(0));
+        }
+    }
+    append_inst("b", {"func_exit_" + context.func->get_name()});
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_br() {
     auto *branchInst = static_cast<BranchInst *>(context.inst);
     if (branchInst->is_cond_br()) {
-        // TODO 补全条件跳转的情况
-        throw not_implemented_error{__FUNCTION__};
+        // TODO: 补全条件跳转的情况
+        auto cond_op = branchInst->get_condition();
+        auto *true_bb = static_cast<BasicBlock*>(branchInst->get_operand(1));
+        auto *false_bb = static_cast<BasicBlock*>(branchInst->get_operand(2));        
+        load_to_greg(cond_op, Reg::t(0));
+        append_inst("bnez", {"$t0", label_name(true_bb)});
+        append_inst("b " + label_name(false_bb));
+        //throw not_implemented_error{__FUNCTION__};
     } else {
         auto *branchbb = static_cast<BasicBlock *>(branchInst->get_operand(0));
         append_inst("b " + label_name(branchbb));
@@ -259,16 +296,41 @@ void CodeGen::gen_binary() {
 }
 
 void CodeGen::gen_float_binary() {
-    // TODO 浮点类型的二元指令
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 浮点类型的二元指令
+    load_to_freg(context.inst->get_operand(0), FReg::ft(0));
+    load_to_freg(context.inst->get_operand(1), FReg::ft(1));
+    switch (context.inst->get_instr_type()) {
+        case Instruction::fadd:
+            append_inst("fadd.s",{"$ft2", "$ft0", "$ft1"});
+            break;
+        case Instruction::fdiv:
+            append_inst("fdiv.s", {"$ft2", "$ft0", "$ft1"});
+            break;
+        case Instruction::fmul:
+            append_inst("fmul.s", {"$ft2", "$ft0", "$ft1"});
+            break;
+        case Instruction::fsub:
+            append_inst("fsub.s", {"$ft2", "$ft0", "$ft1"});
+            break;
+        default:
+            assert(false);
+    }
+    store_from_freg(context.inst, FReg::ft(2));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_alloca() {
     /* 我们已经为 alloca 的内容分配空间，在此我们还需保存 alloca
      * 指令自身产生的定值，即指向 alloca 空间起始地址的指针
      */
-    // TODO 将 alloca 出空间的起始地址保存在栈帧上
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 将 alloca 出空间的起始地址保存在栈帧上
+    auto *alloca_inst = static_cast<AllocaInst*>(context.inst);
+    auto alloca_space = alloca_inst->get_alloca_type()->get_size();
+    auto real_offset = context.offset_map[alloca_inst] - static_cast<int>(alloca_space);
+    load_large_int64(real_offset, Reg::t(1));
+    append_inst("add.d", {"$t0", "$t1", "$fp"});
+    append_inst("st.d", {"$t0", "$fp", std::to_string(context.offset_map[alloca_inst])});
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_load() {
@@ -280,34 +342,149 @@ void CodeGen::gen_load() {
         append_inst("fld.s $ft0, $t0, 0");
         store_from_freg(context.inst, FReg::ft(0));
     } else {
-        // TODO load 整数类型的数据
-        throw not_implemented_error{__FUNCTION__};
+        // TODO: load 整数类型的数据
+        if (type->is_pointer_type()) {
+            append_inst("ld.d", {"$t1", "$t0", "0"}); // 指针用 ld.d
+        } else if (type->is_int32_type()) {
+            append_inst("ld.w", {"$t1", "$t0", "0"}); // int 用 ld.w
+        } else if (type->is_int1_type()) {
+            append_inst("ld.b", {"$t1", "$t0", "0"}); // bool 用 ld.b
+        } else {
+            append_inst("ld.d", {"$t1", "$t0", "0"});
+        }
+        store_from_greg(context.inst, Reg::t(1));
+        //throw not_implemented_error{__FUNCTION__};
     }
 }
 
 void CodeGen::gen_store() {
-    // TODO 翻译 store 指令
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 翻译 store 指令
+    auto *ptr = context.inst->get_operand(1);
+    load_to_greg(ptr, Reg::t(0));
+    auto *type = context.inst->get_operand(0)->get_type();
+    auto *st_val = context.inst->get_operand(0);
+    if(type->is_float_type()){
+        load_to_freg(st_val, FReg::ft(0));
+        append_inst("fst.s", {"$ft0", "$t0", std::to_string(0)});
+    }
+    else{
+        load_to_greg(st_val, Reg::t(1));
+        if (type->is_pointer_type()) {
+            append_inst("st.d", {"$t1", "$t0", "0"}); // 指针用 st.d (8字节)
+        } else if (type->is_int32_type()) {
+            append_inst("st.w", {"$t1", "$t0", "0"}); // int 用 st.w (4字节)
+        } else if (type->is_int1_type()) {
+            append_inst("st.b", {"$t1", "$t0", "0"}); // bool 用 st.b (1字节)
+        } else {
+            // 默认保底，通常不会走到这里，或者是数组整体拷贝
+            append_inst("st.d", {"$t1", "$t0", "0"});
+        }
+    }
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_icmp() {
-    // TODO 处理各种整数比较的情况
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 处理各种整数比较的情况
+
+    load_to_greg(context.inst->get_operand(0), Reg::t(0));
+    load_to_greg(context.inst->get_operand(1), Reg::t(1));
+    switch (context.inst->get_instr_type()) {
+        case Instruction::eq:
+            append_inst("slt", {"$t2", "$t0", "$t1"});
+            append_inst("slt", {"$t3", "$t1", "$t0"});
+            append_inst("or", {"$t2", "$t2", "$t3"});
+            append_inst("xori", {"$t2", "$t2", std::to_string(1)});
+            break;
+        case Instruction::ne:
+            append_inst("slt", {"$t2", "$t0", "$t1"});
+            append_inst("slt", {"$t3", "$t1", "$t0"});
+            append_inst("or", {"$t2", "$t2", "$t3"});
+            break;
+        case Instruction::gt:
+            append_inst("slt", {"$t2", "$t1", "$t0"});
+            break;
+        case Instruction::ge:
+            append_inst("slt", {"$t2", "$t0", "$t1"});
+            append_inst("xori", {"$t2", "$t2", std::to_string(1)});
+            break;
+        case Instruction::lt:
+            append_inst("slt", {"$t2", "$t0", "$t1"});
+            break;
+        case Instruction::le:
+            append_inst("slt", {"$t2", "$t1", "$t0"});
+            append_inst("xori", {"$t2", "$t2", std::to_string(1)});
+            break;
+        default: assert(false);
+    }
+    store_from_greg(context.inst, Reg::t(2));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_fcmp() {
-    // TODO 处理各种浮点数比较的情况
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 处理各种浮点数比较的情况
+    load_to_freg(context.inst->get_operand(0), FReg::ft(0));
+    load_to_freg(context.inst->get_operand(1), FReg::ft(1));
+    switch(context.inst->get_instr_type()){
+        case Instruction::eq:
+            append_inst("fcmp.seq.s", {"$fcc0", "$ft0", "$ft1"});
+            break;
+        case Instruction::ne:
+            append_inst("fcmp.sne.s", {"$fcc0", "$ft0", "$ft1"});
+            break;
+        case Instruction::gt:
+            append_inst("fcmp.slt.s", {"$fcc0", "$ft1", "$ft0"});
+            break;
+        case Instruction::ge:
+            append_inst("fcmp.sle.s", {"$fcc0", "$ft1", "$ft0"});
+            break;
+        case Instruction::lt:
+            append_inst("fcmp.slt.s", {"$fcc0", "$ft0", "$ft1"});
+            break;
+        case Instruction::le:
+            append_inst("fcmp.sle.s", {"$fcc0", "$ft0", "$ft1"});
+            break;
+        default: assert(false);
+    }
+    append_inst("addi.w", {"$t0", "$zero", std::to_string(0)});
+    auto label_false = ".false_br" + std::to_string(context.offset_map[context.inst]);
+    append_inst("bceqz", {"$fcc0", label_false});
+    append_inst("addi.w", {"$t0", "$t0", std::to_string(1)});
+    append_inst(label_false, ASMInstruction::Label);
+    store_from_greg(context.inst, Reg::t(0));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_zext() {
-    // TODO 将窄位宽的整数数据进行零扩展
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 将窄位宽的整数数据进行零扩展
+    load_to_greg(context.inst->get_operand(0), Reg::t(0));
+    store_from_greg(context.inst, Reg::t(0));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_call() {
-    // TODO 函数调用，注意我们只需要通过寄存器传递参数，即不需考虑栈上传参的情况
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 函数调用，注意我们只需要通过寄存器传递参数，即不需考虑栈上传参的情况
+    int ga = 0, gf = 0;
+    auto call_inst = static_cast<CallInst*>(context.inst);
+    auto *func = static_cast<Function *>(context.inst->get_operand(0));
+    for(unsigned i = 1; i < context.inst->get_num_operand(); i++){
+        auto *operand = context.inst->get_operand(i);
+        if(operand->get_type()->is_float_type()){
+            load_to_freg(operand, FReg::fa(gf++));
+        } 
+        else{
+            load_to_greg(operand, Reg::a(ga++));
+        }
+    }
+    append_inst("bl", {func->get_name()});
+    if(!call_inst->get_type()->is_void_type()){
+        if(call_inst->get_type()->is_float_type()){
+            store_from_freg(call_inst, FReg::fa(0));
+        }
+        else{
+            store_from_greg(call_inst, Reg::a(0));
+        }
+    }
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 /*
@@ -340,18 +517,52 @@ void CodeGen::gen_call() {
  *       +
  */
 void CodeGen::gen_gep() {
-    // TODO 计算内存地址
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 计算内存地址
+    auto *gepInst = static_cast<GetElementPtrInst*>(context.inst);
+    Value *base = gepInst->get_operand(0);
+    load_to_greg(base, Reg::t(0));
+    Type *elementType = base->get_type()->get_pointer_element_type();
+    for (unsigned i = 1; i < gepInst->get_operands().size(); ++i) {
+        Value *index = gepInst->get_operand(i);
+        unsigned elementSize;
+        if (i == 1) {
+            elementSize = elementType->get_size();
+        } 
+        else {
+            elementType = elementType->get_array_element_type();
+            elementSize = elementType->get_size();
+        }
+        auto *constIndex = dynamic_cast<ConstantInt *>(index);
+        if (constIndex && constIndex->get_value() == 0) {
+            continue;
+        }
+        load_to_greg(index, Reg::t(1));
+        load_large_int64(elementSize, Reg::t(2));
+        append_inst("mul.d", {Reg::t(1).print(), Reg::t(1).print(), Reg::t(2).print()});
+        append_inst("add.d", {Reg::t(0).print(), Reg::t(0).print(), Reg::t(1).print()});
+    }
+    store_from_greg(gepInst, Reg::t(0));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_sitofp() {
-    // TODO 整数转向浮点数
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 整数转向浮点数
+    auto *sitofpInst = static_cast<SiToFpInst*>(context.inst);
+    load_to_greg(sitofpInst->get_operand(0), Reg::t(0));
+    append_inst("movgr2fr.w", {"$ft0", "$t0"});
+    append_inst("ffint.s.w", {"$ft1", "$ft0"});
+    store_from_freg(sitofpInst, FReg::ft(1));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::gen_fptosi() {
-    // TODO 浮点数转向整数，注意向下取整(round to zero)
-    throw not_implemented_error{__FUNCTION__};
+    // TODO: 浮点数转向整数，注意向下取整(round to zero)
+    auto *fpToSiInst = static_cast<FpToSiInst*>(context.inst);
+    load_to_freg(fpToSiInst->get_operand(0), FReg::ft(1));
+    append_inst("ftintrz.w.s", {"$ft0", "$ft1"});
+    append_inst("movfr2gr.s", {"$t0", "$ft0"});
+    store_from_greg(fpToSiInst, Reg::t(0));
+    //throw not_implemented_error{__FUNCTION__};
 }
 
 void CodeGen::run() {

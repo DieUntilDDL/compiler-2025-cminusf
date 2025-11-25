@@ -8,10 +8,18 @@ main:
 	addi.d $sp, $sp, -144
 .main_label_entry:
 # %op0 = alloca [10 x i32]
-	addi.d $t0, $fp, -64
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4032
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -24
 # %op1 = alloca i32
-	addi.d $t0, $fp, -76
+	lu12i.w $t1, -1
+	ori $t1, $t1, 4020
+	lu32i.d $t1, -1
+	lu52i.d $t1, $t1, -1
+	add.d $t0, $t1, $fp
 	st.d $t0, $fp, -72
 # store i32 0, i32* %op1
 	ld.d $t0, $fp, -72
@@ -24,26 +32,17 @@ main:
 	st.b $t2, $fp, -77
 # br i1 %op2, label %label3, label %label4
 	ld.b $t0, $fp, -77
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label3
+	bnez $t0, .main_label3
 	b .main_label4
 .main_label3:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label4:
 # %op5 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 0
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 4
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -85
 # store i32 11, i32* %op5
 	ld.d $t0, $fp, -85
@@ -56,24 +55,22 @@ main:
 	st.b $t2, $fp, -86
 # br i1 %op6, label %label7, label %label8
 	ld.b $t0, $fp, -86
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label7
+	bnez $t0, .main_label7
 	b .main_label8
 .main_label7:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label8:
 # %op9 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 4
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	addi.w $t1, $zero, 4
-	addi.d $t2, $zero, 4
+	lu12i.w $t2, 0
+	ori $t2, $t2, 4
+	lu32i.d $t2, 0
+	lu52i.d $t2, $t2, 0
 	mul.d $t1, $t1, $t2
 	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -94
@@ -88,24 +85,22 @@ main:
 	st.b $t2, $fp, -95
 # br i1 %op10, label %label11, label %label12
 	ld.b $t0, $fp, -95
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label11
+	bnez $t0, .main_label11
 	b .main_label12
 .main_label11:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label12:
 # %op13 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 9
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	addi.w $t1, $zero, 9
-	addi.d $t2, $zero, 4
+	lu12i.w $t2, 0
+	ori $t2, $t2, 4
+	lu32i.d $t2, 0
+	lu52i.d $t2, $t2, 0
 	mul.d $t1, $t1, $t2
 	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -103
@@ -120,31 +115,22 @@ main:
 	st.b $t2, $fp, -104
 # br i1 %op14, label %label15, label %label16
 	ld.b $t0, $fp, -104
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label15
+	bnez $t0, .main_label15
 	b .main_label16
 .main_label15:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label16:
 # %op17 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 0
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 4
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -112
 # %op18 = load i32, i32* %op17
 	ld.d $t0, $fp, -112
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -116
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -116
 # call void @output(i32 %op18)
 	ld.w $a0, $fp, -116
 	bl output
@@ -155,31 +141,29 @@ main:
 	st.b $t2, $fp, -117
 # br i1 %op19, label %label20, label %label21
 	ld.b $t0, $fp, -117
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label20
+	bnez $t0, .main_label20
 	b .main_label21
 .main_label20:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label21:
 # %op22 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 4
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	addi.w $t1, $zero, 4
-	addi.d $t2, $zero, 4
+	lu12i.w $t2, 0
+	ori $t2, $t2, 4
+	lu32i.d $t2, 0
+	lu52i.d $t2, $t2, 0
 	mul.d $t1, $t1, $t2
 	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -125
 # %op23 = load i32, i32* %op22
 	ld.d $t0, $fp, -125
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -129
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -129
 # call void @output(i32 %op23)
 	ld.w $a0, $fp, -129
 	bl output
@@ -190,38 +174,36 @@ main:
 	st.b $t2, $fp, -130
 # br i1 %op24, label %label25, label %label26
 	ld.b $t0, $fp, -130
-	bstrpick.d $t0, $t0, 0, 0
-	bne $t0, $zero, .main_label25
+	bnez $t0, .main_label25
 	b .main_label26
 .main_label25:
 # call void @neg_idx_except()
 	bl neg_idx_except
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
+	b func_exit_main
 .main_label26:
 # %op27 = getelementptr [10 x i32], [10 x i32]* %op0, i32 0, i32 9
 	ld.d $t0, $fp, -24
-	addi.w $t1, $zero, 0
-	addi.d $t2, $zero, 40
-	mul.d $t1, $t1, $t2
-	add.d $t0, $t0, $t1
 	addi.w $t1, $zero, 9
-	addi.d $t2, $zero, 4
+	lu12i.w $t2, 0
+	ori $t2, $t2, 4
+	lu32i.d $t2, 0
+	lu52i.d $t2, $t2, 0
 	mul.d $t1, $t1, $t2
 	add.d $t0, $t0, $t1
 	st.d $t0, $fp, -138
 # %op28 = load i32, i32* %op27
 	ld.d $t0, $fp, -138
-	ld.w $t0, $t0, 0
-	st.w $t0, $fp, -142
+	ld.w $t1, $t0, 0
+	st.w $t1, $fp, -142
 # call void @output(i32 %op28)
 	ld.w $a0, $fp, -142
 	bl output
 # ret i32 0
 	addi.w $a0, $zero, 0
-	b main_exit
-main_exit:
+	b func_exit_main
+func_exit_main:
 	addi.d $sp, $sp, 144
 	ld.d $ra, $sp, -8
 	ld.d $fp, $sp, -16
