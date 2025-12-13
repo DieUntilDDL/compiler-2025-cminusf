@@ -181,6 +181,7 @@ void Dominators::create_dominance_frontier() {
         auto preds = bb->get_pre_basic_blocks();
         if(preds.size() >= 2){
             for(auto p : preds){
+                if (idom_.find(p) == idom_.end() || idom_[p] == nullptr) continue;
                 auto runner = p;
                 while(runner != idom_[bb]){
                     dom_frontier_[runner].insert(bb);
