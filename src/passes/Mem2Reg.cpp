@@ -1,5 +1,5 @@
 #include "Mem2Reg.hpp"
-
+#include "DeadCode.hpp"
 #include "IRBuilder.hpp"
 #include "Instruction.hpp"
 #include "Value.hpp"
@@ -30,6 +30,8 @@ static AllocaInst* is_not_array_alloca(Value* ptr)
  */
 void Mem2Reg::run() {
     // 以函数为单元遍历实现 Mem2Reg 算法
+    DeadCode dce(m_, true); 
+    dce.run();
     for (auto f : m_->get_functions()) {
         if (f->is_declaration())
             continue;
