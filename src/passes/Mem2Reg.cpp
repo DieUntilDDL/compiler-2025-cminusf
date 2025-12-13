@@ -1,7 +1,10 @@
 #include "Mem2Reg.hpp"
 
 #include "IRBuilder.hpp"
+#include "Instruction.hpp"
 #include "Value.hpp"
+#include <set>
+#include <vector>
 
 
 // ptr 是否是非数组 alloca 变量(是则转换为 AllocaInst)
@@ -137,16 +140,59 @@ void Mem2Reg::rename(BasicBlock *bb) {
     // BasicBlock::erase_instrs(set<Instruction*>) 移除并 delete 列表中的指令
     // StoreInst / LoadInst get_ptr 这些 Inst 所操作的变量
     // is_not_array_alloca(Value* ptr) 一个变量是不是 Mem2Reg 所关心的非数组局部变量
-
-    // TODO
+    for(auto alloca_inst : allocas_){
+        var_val_stack[alloca_inst].push_back(var_val_stack[alloca_inst].back());
+    }
     // 步骤一：对每个 alloca 非数组变量(局部变量), 在其存储值栈存入其当前的最新值(也就是目前的栈顶值)
+    std::set<Instruction*> delete_list;
+    for(auto instr : bb->get_instructions()){
+        if(instr->is_store()){
+            auto store_inst = static_cast<StoreInst*>(instr);
+            auto addr = store_inst->get_operand(1);
+            AllocaInst* alloca_inst = is_not_array_alloca(addr);
+            if(alloca_inst){
+                var_val_stack[alloca_inst].back() = store_inst->get_operand(0);
+                delete_list.insert(store_inst);
+            }
+        }
+        else if (instr->is_phi()) {
+            auto phi_inst = static_cast<PhiInst*>(instr);
+            if(phi_to_alloca_.count(phi_inst)){
+                var_val_stack[phi_to_alloca_[phi_inst]].back() = phi_inst;
+            }
+        }
+        else if (instr->is_load()) {
+            auto load_inst = static_cast<LoadInst*>(instr);
+            auto replace = load_inst->get_operand(0);
+            auto alloca_inst = is_not_array_alloca(replace);
+            if(alloca_inst){
+                load_inst->replace_all_use_with(var_val_stack[alloca_inst].back());
+                delete_list.insert(load_inst);
+            }
+        }
+    }
     // 步骤二：遍历基本块所有指令，执行操作并记录需要删除的 load/store/alloca 指令(注意: 并非所有 load/store/alloca 都是 Mem2Reg 需要处理的)
     // - 步骤三: 将 store 指令存储的值，作为其对应局部变量的最新值(更新栈顶)
     // - 步骤四: 将 phi 指令作为其对应局部变量的最新值(更新栈顶)
     // - 步骤五: 将 load 指令的所有使用替换为其读取的局部变量的最新值
+    for(auto succ : bb->get_succ_basic_blocks()){
+        for(auto phi : bb_to_phi_[succ]){
+            auto alloca = phi_to_alloca_[phi];
+            if(alloca){
+                phi->add_phi_pair_operand(var_val_stack[alloca].back(), bb);
+            }
+        }
+    }
     // 步骤六：为所有后继块的 phi 添加参数
+    for(auto succ : dominators_->get_dom_tree_succ_blocks(bb)){
+        rename(succ);
+    }
     // 步骤七：对 bb 在支配树上的所有后继节点，递归执行 rename 操作
+    for(auto alloca : allocas_){
+        var_val_stack[alloca].pop_back();
+    }
     // 步骤八：pop 出所有局部变量的最新值
+    bb->erase_instrs(delete_list);
     // 步骤九：删除需要删除的冗余指令
 }
 
