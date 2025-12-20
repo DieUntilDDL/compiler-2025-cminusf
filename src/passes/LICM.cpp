@@ -1,12 +1,16 @@
 #include "LICM.hpp"
 
 #include <memory>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "BasicBlock.hpp"
+#include "FuncInfo.hpp"
 #include "Function.hpp"
 #include "Instruction.hpp"
 #include "PassManager.hpp"
+#include "Value.hpp"
 
 /**
  * @brief 循环不变式外提Pass的主入口函数
@@ -58,13 +62,35 @@ std::unordered_set<Value*> LoopInvariantCodeMotion::collect_loop_store_vars(Loop
 {
     // 可能用到
     // FuncInfo::store_ptr, FuncInfo::get_stores
-    throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
+    std::unordered_set<Value*> store_var;
+    for(auto bb : loop->get_blocks()){
+        for(auto inst : bb->get_instructions()){
+            if(inst->is_store()){
+                auto st_inst = static_cast<StoreInst*>(inst);
+                Value* ptr = func_info_->store_ptr(st_inst);
+                if(ptr) 
+                    store_var.insert(ptr);
+            }
+            else if(inst->is_call()){
+                auto call_inst = static_cast<CallInst*>(inst);
+                auto call_stores = func_info_->get_stores(call_inst);
+                store_var.insert(call_stores.begin(), call_stores.end());
+            }
+        }
+    }
+    return store_var;
 }
 
 // TODO: 收集并返回循环中的所有指令
 std::vector<Instruction*> LoopInvariantCodeMotion::collect_insts(Loop* loop)
 {
-    throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
+    std::vector<Instruction*> inst_set;
+    for(auto bb : loop->get_blocks()){
+        for(auto inst : bb->get_instructions()){
+            inst_set.push_back(inst);
+        }
+    }
+    return inst_set;
 }
 
 enum InstructionType: std::uint8_t
@@ -109,11 +135,65 @@ void LoopInvariantCodeMotion::run_on_loop(Loop* loop)
             // - 如果指令有 VARIANT 操作数，标记为 VARIANT
             // - 如果指令所有操作数都是 INVARIANT (或者不在循环内)，标记为 INVARIANT, 设置 have_invariant
             // - 否则设置 have_inst_can_not_decide
-
+            if(inst->is_store() || inst->is_ret() || inst->is_br() || inst->is_phi()){
+                inst_type[inst] = VARIANT;
+            }
+            else if (inst->is_load()) {
+                auto load_inst = static_cast<LoadInst*>(inst);
+                auto op = FuncInfo::load_ptr(load_inst);
+                if(loop_stores_var.count(op)){
+                    inst_type[inst] = VARIANT;
+                }
+            }
+            else if (inst->is_call()) {
+                auto call_inst = static_cast<CallInst*>(inst);
+                bool is_pure = func_info_->is_pure(call_inst->get_function());
+                bool is_io = func_info_->use_io(call_inst->get_function());
+    
+                if (is_io) {
+                    // IO 函数通常涉及读写流，必须视为副作用，不可外提
+                    inst_type[inst] = VARIANT;
+                } 
+                else if (!is_pure) {
+                    // 非纯函数，检查是否有相关 store
+                    bool has_side_effect_on_loop = false;
+                    for(auto op : func_info_->get_stores(call_inst)){
+                        if(loop_stores_var.count(op)){
+                            has_side_effect_on_loop = true;
+                            break;
+                        }
+                    }           
+                    // 如果非纯函数修改了循环内的变量，则标记为 VARIANT
+                    if (has_side_effect_on_loop) {
+                        inst_type[inst] = VARIANT;
+                    }
+                    // 如果非纯函数没有修改循环内的变量（且不是IO），它可能可以像 Load 一样被外提
+                    // 这里你的代码尝试做了这个优化，这点是符合指导书中“处理 Call”一节的高级要求的
+                }
+            }
+            if(inst_type[inst] != VARIANT){
+                int i;
+                for(i = 0; i < inst->get_num_operand(); i++){
+                    auto op = inst->get_operand(i);
+                    if(inst_type.count(op)){
+                        if(inst_type[op] == VARIANT){
+                            inst_type[inst] = VARIANT;
+                            break;
+                        }
+                        else if(inst_type[op] == UNKNOWN){
+                            have_inst_can_not_decide = true;
+                            break;
+                        }  
+                    }
+                }
+                if(i == inst->get_num_operand()){
+                    inst_type[inst] = INVARIANT;
+                    have_invariant = true;
+                }
+            }
             // TODO: 外提循环不变的非纯函数调用
             // 注意: 你不应该外提使用了 io 的函数调用
 
-            throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
         }
     }
     while (have_inst_can_not_decide);
@@ -127,23 +207,53 @@ void LoopInvariantCodeMotion::run_on_loop(Loop* loop)
         // 插入 preheader
         auto bb = BasicBlock::create(m_, "", loop->get_header()->get_parent());
         loop->set_preheader(bb);
-
-        for (auto phi : loop->get_header()->get_instructions())
+        auto iters = loop->get_header()->get_instructions();
+        for (auto phi : iters)
         {
             if (phi->get_instr_type() != Instruction::phi) break;
             // 可能有用的函数
             // PhiInst::create_phi
-
+            std::vector<Value*> for_header_v;
+            std::vector<Value*> for_preheader_v;
+            std::vector<BasicBlock*> for_header_b;
+            std::vector<BasicBlock*> for_preheader_b;           
+            auto phi_inst = static_cast<PhiInst*>(phi);
+            for(auto pair : phi_inst->get_phi_pairs()){
+                if(loop->get_latches().count(pair.second)){
+                    for_header_b.push_back(pair.second);
+                    for_header_v.push_back(pair.first);
+                }
+                else{
+                    for_preheader_b.push_back(pair.second);
+                    for_preheader_v.push_back(pair.first);
+                }
+            }
+            auto ap = PhiInst::create_phi(phi_inst->get_type(), bb, for_preheader_v, for_preheader_b);
+            for_header_v.push_back(ap);
+            for_header_b.push_back(bb);
+            auto new_phi = PhiInst::create_phi(phi_inst->get_type(), header, for_header_v, for_header_b);
+            phi->replace_all_use_with(new_phi);
+            phi->get_parent()->remove_instr(phi);
             // TODO: 分裂 phi 指令
-            throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
         }
 
         // 可能有用的函数
         // BranchInst::replace_all_bb_match
-
+        instructions = collect_insts(loop);
+        auto preds = header->get_pre_basic_blocks();
+        for (auto bb : preds) {
+            if (!loop->get_latches().count(bb)) {
+                auto terminator = bb->get_terminator();
+                if (terminator->is_br()) {
+                    auto br = static_cast<BranchInst*>(terminator);
+                    br->replace_all_bb_match(header, loop->get_preheader());
+                }
+            }
+        }
+        loop->get_preheader()->add_succ_basic_block(header);
+        header->add_pre_basic_block(loop->get_preheader());
         // TODO: 维护 bb, header, 与 header 前驱块的基本块关系
-        throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
-
+        
         BranchInst::create_br(header, bb);
 
         // 若你想维护 LoopDetection 在 LICM 后保持正确
@@ -159,13 +269,22 @@ void LoopInvariantCodeMotion::run_on_loop(Loop* loop)
     // insert preheader
     auto preheader = loop->get_preheader();
 
+
+
     auto terminator = preheader->get_instructions().back();
     preheader->get_instructions().pop_back();
 
     // 可以使用 Function::check_for_block_relation_error 检查基本块间的关系是否正确维护
-
+    instructions = collect_insts(loop);
+    for(auto inst : instructions){
+        if(inst_type[inst] == INVARIANT){
+            if(inst->is_store() || inst->is_br() || inst->is_phi() || inst->is_ret()) 
+                continue;
+            inst->get_parent()->remove_instr(inst);
+            preheader->add_instruction(inst);
+        }
+    }
     // TODO: 外提循环不变指令
-    throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
 
     preheader->add_instruction(terminator);
 

@@ -1,6 +1,7 @@
 #include "LoopDetection.hpp"
 
 #include "Dominators.hpp"
+#include <cstddef>
 
 using std::set;
 using std::vector;
@@ -76,7 +77,7 @@ std::string Loop::safe_print() const
  * @param loop 当前正在处理的循环对象
  */
 void LoopDetection::discover_loop_and_sub_loops(BasicBlock *bb, std::set<BasicBlock*>&latches, Loop* loop) {
-    // TODO List:
+    // TODO: List:
     // 1. 初始化工作表，将所有latch块加入
     // 2. 实现主循环逻辑
     // 3. 处理未分配给任何循环的节点
@@ -91,17 +92,23 @@ void LoopDetection::discover_loop_and_sub_loops(BasicBlock *bb, std::set<BasicBl
         work_list.pop_back();
         already_in_work_list.erase(bb2);
 
-        // TODO-1: 处理未分配给任何循环的节点
+        // TODO:-1: 处理未分配给任何循环的节点
         if (bb_to_loop_.find(bb2) == bb_to_loop_.end()) {
             /* 在此添加代码：
              * 1. 使用loop->add_block将bb加入当前循环
              * 2. 更新bb_to_loop_映射
              * 3. 将bb的所有前驱加入工作表
              */
-        throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
+            loop->add_block(bb2);
+            bb_to_loop_.insert({bb2, loop});
+            for(auto prec : bb2->get_pre_basic_blocks()){
+                if(already_in_work_list.insert(prec).second){
+                    work_list.push_back(prec);
+                }
+            }
         
         }
-        // TODO-2: 处理已属于其他循环的节点
+        // TODO:-2: 处理已属于其他循环的节点
         if (bb_to_loop_[bb2] != loop) {
             /* 在此添加代码：
              * 1. 获取bb当前所属的循环sub_loop
@@ -113,8 +120,24 @@ void LoopDetection::discover_loop_and_sub_loops(BasicBlock *bb, std::set<BasicBl
              * 5. 将子循环的所有基本块加入到父循环中
              * 6. 将子循环header的前驱加入工作表
              */
-
-        throw std::runtime_error("Lab4: 你有一个TODO需要完成！");
+            auto sub_loop = bb_to_loop_[bb2];
+            auto top_father_loop = sub_loop->get_parent();
+            while(top_father_loop != loop && top_father_loop != nullptr){
+                sub_loop = top_father_loop;
+                top_father_loop = top_father_loop->get_parent();
+            }
+            if(top_father_loop == nullptr){
+                sub_loop->set_parent(loop);
+                loop->add_sub_loop(sub_loop);
+                for(auto loop_bb : sub_loop->get_blocks()){
+                    loop->add_block(loop_bb);
+                }
+                for(auto prec : bb_to_loop_[bb2]->get_header()->get_pre_basic_blocks()){
+                    if(already_in_work_list.insert(prec).second){
+                        work_list.push_back(prec);
+                    }
+                }
+            }
 
         }
     }
