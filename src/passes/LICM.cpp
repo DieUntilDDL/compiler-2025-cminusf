@@ -145,30 +145,33 @@ void LoopInvariantCodeMotion::run_on_loop(Loop* loop)
                     inst_type[inst] = VARIANT;
                 }
             }
-            else if (inst->is_call()) {
+            else if(inst->is_call()){
                 auto call_inst = static_cast<CallInst*>(inst);
-                bool is_pure = func_info_->is_pure(call_inst->get_function());
-                bool is_io = func_info_->use_io(call_inst->get_function());
-    
-                if (is_io) {
-                    // IO 函数通常涉及读写流，必须视为副作用，不可外提
+                auto func = call_inst->get_function();
+                if(func_info_->use_io(func)){
                     inst_type[inst] = VARIANT;
-                } 
-                else if (!is_pure) {
-                    // 非纯函数，检查是否有相关 store
-                    bool has_side_effect_on_loop = false;
+                }
+                else if(func_info_->is_pure(func)){
+                }
+                else{
+                    bool is_variant = false;
                     for(auto op : func_info_->get_stores(call_inst)){
                         if(loop_stores_var.count(op)){
-                            has_side_effect_on_loop = true;
+                            is_variant = true;
                             break;
                         }
-                    }           
-                    // 如果非纯函数修改了循环内的变量，则标记为 VARIANT
-                    if (has_side_effect_on_loop) {
+                    }
+                    if(!is_variant){
+                        for(auto op : func_info_->get_loads(call_inst)){
+                            if(loop_stores_var.count(op)){
+                                is_variant = true;
+                                break;
+                            }
+                        }
+                    }
+                    if(is_variant){
                         inst_type[inst] = VARIANT;
                     }
-                    // 如果非纯函数没有修改循环内的变量（且不是IO），它可能可以像 Load 一样被外提
-                    // 这里你的代码尝试做了这个优化，这点是符合指导书中“处理 Call”一节的高级要求的
                 }
             }
             if(inst_type[inst] != VARIANT){
