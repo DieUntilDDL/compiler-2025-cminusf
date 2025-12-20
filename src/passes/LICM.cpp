@@ -147,11 +147,11 @@ void LoopInvariantCodeMotion::run_on_loop(Loop* loop)
             }
             else if(inst->is_call()){
                 auto call_inst = static_cast<CallInst*>(inst);
-                auto func = call_inst->get_function();
-                if(func_info_->use_io(func)){
+                auto func = static_cast<Function*>(call_inst->get_operand(0));
+                if(func && func_info_->use_io(func)){
                     inst_type[inst] = VARIANT;
                 }
-                else if(func_info_->is_pure(func)){
+                else if(func && func_info_->is_pure(func)){
                 }
                 else{
                     bool is_variant = false;
