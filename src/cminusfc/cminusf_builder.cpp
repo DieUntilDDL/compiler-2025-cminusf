@@ -1,39 +1,20 @@
-/*
- * 声明：本代码为 2025 秋 中国科大编译原理（李诚）课程实验参考实现。
- * 请不要以任何方式，将本代码上传到可以公开访问的站点或仓库
- */
-
 #include "cminusf_builder.hpp"
+#include "Constant.hpp"
+#include "GlobalVariable.hpp"
+#include "Type.hpp"
+#include "ast.hpp"
+#include <cassert>
 
-#define CONST_FP(num) ConstantFP::get((float)(num), module)
-#define CONST_INT(num) ConstantInt::get((num), module)
+#define CONST_FP(num) ConstantFP::get((float)num, module.get())
+#define CONST_INT(num) ConstantInt::get(num, module.get())
 
 // types
-namespace
-{
-    Type* VOID_T;
-    Type* INT1_T;
-    Type* INT32_T;
-    Type* INT32PTR_T;
-    Type* FLOAT_T;
-    Type* FLOATPTR_T;
-}
-
-static bool promote(const IRBuilder *builder, Value **l_val_p, Value **r_val_p) {
-    bool is_int = false;
-    auto& l_val = *l_val_p;
-    auto& r_val = *r_val_p;
-    if (l_val->get_type() == r_val->get_type()) {
-        is_int = l_val->get_type()->is_integer_type();
-    } else {
-        if (l_val->get_type()->is_integer_type()) {
-            l_val = builder->create_sitofp(l_val, FLOAT_T);
-        } else {
-            r_val = builder->create_sitofp(r_val, FLOAT_T);
-        }
-    }
-    return is_int;
-}
+Type *VOID_T;
+Type *INT1_T;
+Type *INT32_T;
+Type *INT32PTR_T;
+Type *FLOAT_T;
+Type *FLOATPTR_T;
 
 /*
  * use CMinusfBuilder::Scope to construct scopes
@@ -59,55 +40,62 @@ Value* CminusfBuilder::visit(ASTProgram &node) {
 }
 
 Value* CminusfBuilder::visit(ASTNum &node) {
-    if (node.type == TYPE_INT) {
-        return CONST_INT(node.i_val);
-    }
-    return CONST_FP(node.f_val);
+    // TODO: This function is empty now.
+    // Add some code here.
+    if (node.type == TYPE_INT)
+        context.temp = CONST_INT(node.i_val);
+    else
+        context.temp = CONST_FP(node.f_val);
+    return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTVarDeclaration &node) {
-    Type *var_type;
-    if (node.type == TYPE_INT) {
-        var_type = module->get_int32_type();
-    } else {
-        var_type = module->get_float_type();
+    // TODO: This function is empty now.
+    // Add some code here.
+    Type *VarType;
+    if(node.type == TYPE_INT){
+        VarType = INT32_T;
     }
-
-    if (scope.in_global()) {
-        if (node.num == nullptr) {
-            auto *initializer = ConstantZero::get(var_type, module);
-            auto *var = GlobalVariable::create(node.id, module, var_type,
-                                               false, initializer);
-            scope.push(node.id, var);
-        } else {
-            auto *array_type = ArrayType::get(var_type, node.num->i_val);
-            auto *initializer = ConstantZero::get(array_type, module);
-            auto *var = GlobalVariable::create(node.id, module,
-                                               array_type, false, initializer);
+    else{
+        VarType = FLOAT_T;
+    }
+    VarType = (node.type == TYPE_INT) ? INT32_T : FLOAT_T;
+    if(node.num == nullptr){
+        if(scope.in_global()){
+            auto Initializer = ConstantZero::get(VarType, module.get());
+            auto global_v = GlobalVariable::create(node.id, module.get(), VarType, false, Initializer);
+            scope.push(node.id, global_v);
+        }
+        else{
+            auto entry_bb = context.func->get_entry_block();
+            auto cur_bb = builder->get_insert_block();
+            builder->set_insert_point(entry_bb);
+            auto var = builder->create_alloca_begin(VarType);
+            builder->set_insert_point(cur_bb);
             scope.push(node.id, var);
         }
-    } else {
-        if (node.num == nullptr) {
-            auto nowBB = builder->get_insert_block();
-            auto entryBB = context.func->get_entry_block();
-            builder->set_insert_point(entryBB);
-            auto *var = builder->create_alloca(var_type, node.id);
-            builder->set_insert_point(nowBB);
-            scope.push(node.id, var);
-        } else {
-            auto nowBB = builder->get_insert_block();
-            auto entryBB = context.func->get_entry_block();
-            builder->set_insert_point(entryBB);
-            auto *array_type = ArrayType::get(var_type, node.num->i_val);
-            auto *var = builder->create_alloca(array_type, node.id);
-            builder->set_insert_point(nowBB);
-            scope.push(node.id, var);
+    }
+    else{
+        auto ArrayType = ArrayType::get(VarType, node.num->i_val);
+        if(scope.in_global()){
+            auto Initializer = ConstantZero::get(VarType, module.get());
+            auto global_v = GlobalVariable::create(node.id, module.get(), ArrayType, false, Initializer);
+            scope.push(node.id, global_v);
+        }
+        else{
+            auto entry_bb = context.func->get_entry_block();
+            auto cur_bb = builder->get_insert_block();
+            builder->set_insert_point(entry_bb);
+            auto array = builder->create_alloca_begin(ArrayType);
+            builder->set_insert_point(cur_bb);            
+            scope.push(node.id, array);
         }
     }
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTFunDeclaration &node) {
+    FunctionType *fun_type;
     Type *ret_type;
     std::vector<Type *> param_types;
     if (node.type == TYPE_INT)
@@ -118,56 +106,60 @@ Value* CminusfBuilder::visit(ASTFunDeclaration &node) {
         ret_type = VOID_T;
 
     for (auto &param : node.params) {
-        if (param->type == TYPE_INT) {
-            if (param->isarray) {
+        // TODO: Please accomplish param_types.
+        if(param->type == TYPE_INT){
+            if(param->isarray){
                 param_types.push_back(INT32PTR_T);
-            } else {
+            }
+            else{
                 param_types.push_back(INT32_T);
             }
-        } else {
-            if (param->isarray) {
+        }
+        else{
+            if(param->isarray){
                 param_types.push_back(FLOATPTR_T);
-            } else {
+            }
+            else{
                 param_types.push_back(FLOAT_T);
             }
         }
+
     }
 
-    FunctionType* fun_type = FunctionType::get(ret_type, param_types);
-    auto func = Function::create(fun_type, node.id, module);
+    fun_type = FunctionType::get(ret_type, param_types);
+    auto func = Function::create(fun_type, node.id, module.get());
     scope.push(node.id, func);
     context.func = func;
-    auto funBB = BasicBlock::create(module, "entry", func);
+    auto funBB = BasicBlock::create(module.get(), "entry", func);
     builder->set_insert_point(funBB);
     scope.enter();
-    context.pre_enter_scope = true;
     std::vector<Value *> args;
-    for (auto arg : func->get_args()) {
-        args.push_back(arg);
+    for (auto &arg : func->get_args()) {
+        args.push_back(&arg);
     }
     for (unsigned int i = 0; i < node.params.size(); ++i) {
-        if (node.params[i]->isarray) {
-            Value *array_alloc;
-            if (node.params[i]->type == TYPE_INT) {
-                array_alloc = builder->create_alloca(INT32PTR_T, node.params[i]->id);
-            } else {
-                array_alloc = builder->create_alloca(FLOATPTR_T, node.params[i]->id);
+        // TODO: You need to deal with params and store them in the scope.
+        Value *v;
+        if(node.params[i]->isarray){
+            if(node.params[i]->type == TYPE_INT){
+                v = builder->create_alloca(INT32PTR_T);
             }
-            builder->create_store(args[i], array_alloc);
-            scope.push(node.params[i]->id, array_alloc);
-        } else {
-            Value *alloc;
-            if (node.params[i]->type == TYPE_INT) {
-                alloc = builder->create_alloca(INT32_T, node.params[i]->id);
-            } else {
-                alloc = builder->create_alloca(FLOAT_T, node.params[i]->id);
+            else{
+                v = builder->create_alloca(FLOATPTR_T);
             }
-            builder->create_store(args[i], alloc);
-            scope.push(node.params[i]->id, alloc);
         }
+        else{
+            if(node.params[i]->type == TYPE_INT){
+                v = builder->create_alloca(INT32_T);
+            }
+            else{
+                v = builder->create_alloca(FLOAT_T);
+            }
+        }
+        builder->create_store(args[i], v);
+        scope.push(node.params[i]->id, v);
     }
     node.compound_stmt->accept(*this);
-    // can't deal with return in both blocks
     if (not builder->get_insert_block()->is_terminated()) 
     {
         if (context.func->get_return_type()->is_void_type())
@@ -182,323 +174,380 @@ Value* CminusfBuilder::visit(ASTFunDeclaration &node) {
 }
 
 Value* CminusfBuilder::visit(ASTParam &node) {
+    // TODO: This function is empty now.
+    // Add some code here.
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTCompoundStmt &node) {
-    bool need_exit_scope = !context.pre_enter_scope;
-    if (context.pre_enter_scope) {
-        context.pre_enter_scope = false;
-    } else {
-        scope.enter();
-    }
-
-    for (auto &decl : node.local_declarations) {
+    // TODO: This function is not complete.
+    // You may need to add some code here
+    // to deal with complex statements. 
+    scope.enter();
+    for (auto &decl : node.local_declarations){
         decl->accept(*this);
     }
 
-    for (auto &stmt : node.statement_list) {
+    for (auto &stmt : node.statement_list){
         stmt->accept(*this);
         if (builder->get_insert_block()->is_terminated())
             break;
     }
-
-    if (need_exit_scope) {
-        scope.exit();
-    }
+    scope.exit();
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTExpressionStmt &node) {
-    if (node.expression != nullptr) {
-        return node.expression->accept(*this);
+    // TODO: This function is empty now.
+    // Add some code here.
+    if(node.expression != nullptr){
+        node.expression->accept(*this);
     }
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTSelectionStmt &node) {
-    auto *ret_val = node.expression->accept(*this);
-    auto *trueBB = BasicBlock::create(module, "", context.func);
-    BasicBlock *falseBB{};
-    auto *contBB = BasicBlock::create(module, "", context.func);
-    Value *cond_val;
-    if (ret_val->get_type()->is_integer_type()) {
-        cond_val = builder->create_icmp_ne(ret_val, CONST_INT(0));
-    } else {
-        cond_val = builder->create_fcmp_ne(ret_val, CONST_FP(0.));
-    }
+    // TODO: This function is empty now.
+    // Add some code here.
 
-    if (node.else_statement == nullptr) {
+    node.expression->accept(*this);
+    auto ret_val = context.temp;
+    auto trueBB = BasicBlock::create(module.get(), "", context.func);
+    BasicBlock *falseBB;
+    // auto falseBB = BasicBlock::create(module.get(), "", context.func);
+    auto contBB = BasicBlock::create(module.get(), "", context.func);
+    Value *cond_val;
+    if (ret_val->get_type()->is_integer_type())
+        cond_val = builder->create_icmp_ne(ret_val, CONST_INT(0));
+    else
+        cond_val = builder->create_fcmp_ne(ret_val, CONST_FP(0.));
+    if (node.else_statement == nullptr){
         builder->create_cond_br(cond_val, trueBB, contBB);
-    } else {
-        falseBB = BasicBlock::create(module, "", context.func);
+    }
+    else{
+        falseBB = BasicBlock::create(module.get(), "", context.func);
         builder->create_cond_br(cond_val, trueBB, falseBB);
     }
     builder->set_insert_point(trueBB);
     node.if_statement->accept(*this);
-
-    if (not builder->get_insert_block()->is_terminated()) {
+    if (not builder->get_insert_block()->is_terminated())
         builder->create_br(contBB);
+    if (node.else_statement == nullptr){
+        // falseBB->erase_from_parent();
     }
-
-    if (node.else_statement == nullptr) {
-        // falseBB->erase_from_parent(); // did not clean up memory
-    } else {
+    else{
         builder->set_insert_point(falseBB);
         node.else_statement->accept(*this);
-        if (not builder->get_insert_block()->is_terminated()) {
+        if (not builder->get_insert_block()->is_terminated())
             builder->create_br(contBB);
-        }
     }
-
     builder->set_insert_point(contBB);
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTIterationStmt &node) {
-    auto *exprBB = BasicBlock::create(module, "", context.func);
-    if (not builder->get_insert_block()->is_terminated()) {
+    // TODO: This function is empty now.
+    // Add some code here.
+   auto exprBB = BasicBlock::create(module.get(), "", context.func);
+    if (not builder->get_insert_block()->is_terminated())
         builder->create_br(exprBB);
-    }
     builder->set_insert_point(exprBB);
-
-    auto *ret_val = node.expression->accept(*this);
-    auto *trueBB = BasicBlock::create(module, "", context.func);
-    auto *contBB = BasicBlock::create(module, "", context.func);
+    node.expression->accept(*this);
+    auto ret_val = context.temp;
+    context.expBB = exprBB;
+    auto trueBB = BasicBlock::create(module.get(), "", context.func);
+    auto contBB = BasicBlock::create(module.get(), "", context.func);
     Value *cond_val;
-    if (ret_val->get_type()->is_integer_type()) {
+    if (ret_val->get_type() == INT32_T)
         cond_val = builder->create_icmp_ne(ret_val, CONST_INT(0));
-    } else {
+    else
         cond_val = builder->create_fcmp_ne(ret_val, CONST_FP(0.));
-    }
-
     builder->create_cond_br(cond_val, trueBB, contBB);
     builder->set_insert_point(trueBB);
     node.statement->accept(*this);
-    if (not builder->get_insert_block()->is_terminated()) {
+    if (not builder->get_insert_block()->is_terminated())
         builder->create_br(exprBB);
-    }
     builder->set_insert_point(contBB);
-
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTReturnStmt &node) {
-    if (node.expression == nullptr) {
+    if (node.expression == nullptr){
         builder->create_void_ret();
-    } else {
-        auto *fun_ret_type =
-            context.func->get_function_type()->get_return_type();
-        auto *ret_val = node.expression->accept(*this);
-        if (fun_ret_type != ret_val->get_type()) {
-            if (fun_ret_type->is_integer_type()) {
-                ret_val = builder->create_fptosi(ret_val, INT32_T);
-            } else {
-                ret_val = builder->create_sitofp(ret_val, FLOAT_T);
-            }
-        }
-
-        builder->create_ret(ret_val);
+        return nullptr;
     }
-
+    else{
+        // TODO: The given code is incomplete.
+        // You need to solve other return cases (e.g. return an integer).
+        auto fun_ret_type = context.func->get_function_type()->get_return_type();
+        node.expression->accept(*this);
+        if (fun_ret_type != context.temp->get_type()){
+            if (fun_ret_type->is_integer_type())
+                context.temp = builder->create_fptosi(context.temp, INT32_T);
+            else
+                context.temp = builder->create_sitofp(context.temp, FLOAT_T);
+        }
+        builder->create_ret(context.temp);
+    }
     return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTVar &node) {
-    auto *var = scope.find(node.id);
-    auto is_int =
-        var->get_type()->get_pointer_element_type()->is_integer_type();
-    auto is_float =
-        var->get_type()->get_pointer_element_type()->is_float_type();
-    auto is_ptr =
-        var->get_type()->get_pointer_element_type()->is_pointer_type();
+    // TODO: This function is empty now.
+    // Add some code here.
+    auto var = scope.find(node.id);
+    assert(var != nullptr);
+    auto is_int = var->get_type()->get_pointer_element_type()->is_integer_type();
+    auto is_float = var->get_type()->get_pointer_element_type()->is_float_type();
+    auto is_ptr = var->get_type()->get_pointer_element_type()->is_pointer_type();
     bool should_return_lvalue = context.require_lvalue;
     context.require_lvalue = false;
-    Value *ret_val;
-    if (node.expression == nullptr) {
-        if (should_return_lvalue) {
-            ret_val = var;
+    if (node.expression == nullptr){
+        if (should_return_lvalue){
+            context.temp = var;
             context.require_lvalue = false;
-        } else {
-            if (is_int || is_float || is_ptr) {
-                ret_val = builder->create_load(var);
-            } else {
-                ret_val =
-                    builder->create_gep(var, {CONST_INT(0), CONST_INT(0)});
+        }
+        else{
+            if (is_int || is_float || is_ptr){
+                context.temp = builder->create_load(var);
+            }
+            else{
+                context.temp = builder->create_gep(var, {CONST_INT(0), CONST_INT(0)});
             }
         }
-    } else {
-        auto *val = node.expression->accept(*this);
-        if (val->get_type()->is_float_type()) {
+    }
+    else{
+        node.expression->accept(*this);
+        auto val = context.temp;
+        Value *is_neg;
+        auto exceptBB = BasicBlock::create(module.get(), "", context.func);
+        auto contBB = BasicBlock::create(module.get(), "", context.func);
+        if (val->get_type()->is_float_type())
             val = builder->create_fptosi(val, INT32_T);
-        }
+        is_neg = builder->create_icmp_lt(val, CONST_INT(0));
+        builder->create_cond_br(is_neg, exceptBB, contBB);
+        builder->set_insert_point(exceptBB);
+        auto neg_idx_except_fun = scope.find("neg_idx_except");
+        builder->create_call(static_cast<Function *>(neg_idx_except_fun), {});
+        if (context.func->get_return_type()->is_void_type())
+            builder->create_void_ret();
+        else if (context.func->get_return_type()->is_float_type())
+            builder->create_ret(CONST_FP(0.));
+        else
+            builder->create_ret(CONST_INT(0));
 
+        builder->set_insert_point(contBB);
         Value *tmp_ptr;
-        if (is_int || is_float) {
+        if (is_int || is_float)
             tmp_ptr = builder->create_gep(var, {val});
-        } else if (is_ptr) {
-            auto *array_load = builder->create_load(var);
+        else if (is_ptr){
+            auto array_load = builder->create_load(var);
             tmp_ptr = builder->create_gep(array_load, {val});
-        } else {
-            tmp_ptr = builder->create_gep(var, {CONST_INT(0), val});
         }
-        if (should_return_lvalue) {
-            ret_val = tmp_ptr;
+        else
+            tmp_ptr = builder->create_gep(var, {CONST_INT(0), val});
+        if (should_return_lvalue){
+            context.temp = tmp_ptr;
             context.require_lvalue = false;
-        } else {
-            ret_val = builder->create_load(tmp_ptr);
+        }
+        else{
+            context.temp = builder->create_load(tmp_ptr);
         }
     }
-    return ret_val;
+    return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTAssignExpression &node) {
-    auto *expr_result = node.expression->accept(*this);
+    // TODO: This function is empty now.
+    // Add some code here.
+    node.expression->accept(*this);
+    auto expr_result = context.temp;
     context.require_lvalue = true;
-    auto *var_addr = node.var->accept(*this);
-    if (var_addr->get_type()->get_pointer_element_type() !=
-        expr_result->get_type()) {
-        if (expr_result->get_type() == INT32_T) {
+    node.var->accept(*this);
+    auto var_addr = context.temp;
+    if (var_addr->get_type()->get_pointer_element_type() != expr_result->get_type()){
+        if (expr_result->get_type() == INT32_T)
             expr_result = builder->create_sitofp(expr_result, FLOAT_T);
-        } else {
+        else
             expr_result = builder->create_fptosi(expr_result, INT32_T);
-        }
     }
     builder->create_store(expr_result, var_addr);
-    return expr_result;
+    context.temp = expr_result;
+    return nullptr;
 }
 
+
 Value* CminusfBuilder::visit(ASTSimpleExpression &node) {
-    if (node.additive_expression_r == nullptr) {
-        return node.additive_expression_l->accept(*this);
+    // TODO: This function is empty now.
+    // Add some code here.
+    if (node.additive_expression_r == nullptr){
+        node.additive_expression_l->accept(*this);
+    }
+    else{
+        node.additive_expression_l->accept(*this);
+        auto l_val = context.temp;
+        node.additive_expression_r->accept(*this);
+        auto r_val = context.temp;
+        bool is_int;
+        //debug
+        //assert(l_val->get_type() == INT32_T);
+        //assert(r_val->get_type() == INT32_T);
+        if (l_val->get_type() == r_val->get_type()){
+            is_int = l_val->get_type()->is_integer_type();
+        }
+        else{
+            is_int = false;
+            if (l_val->get_type()->is_integer_type())
+                l_val = builder->create_sitofp(l_val, FLOAT_T);
+            else
+                r_val = builder->create_sitofp(r_val, FLOAT_T);
+        }
+        Value *cmp;
+        switch (node.op)
+        {
+        case OP_LT:
+            if (is_int)
+                cmp = builder->create_icmp_lt(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_lt(l_val, r_val);
+            break;
+        case OP_LE:
+            if (is_int)
+                cmp = builder->create_icmp_le(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_le(l_val, r_val);
+            break;
+        case OP_GE:
+            if (is_int)
+                cmp = builder->create_icmp_ge(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_ge(l_val, r_val);
+            break;
+        case OP_GT:
+            if (is_int)
+                cmp = builder->create_icmp_gt(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_gt(l_val, r_val);
+            break;
+        case OP_EQ:
+            if (is_int)
+                cmp = builder->create_icmp_eq(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_eq(l_val, r_val);
+            break;
+        case OP_NEQ:
+            if (is_int)
+                cmp = builder->create_icmp_ne(l_val, r_val);
+            else
+                cmp = builder->create_fcmp_ne(l_val, r_val);
+            break;
+        }
+
+        context.temp = builder->create_zext(cmp, INT32_T);
     }
 
-    auto *l_val = node.additive_expression_l->accept(*this);
-    auto *r_val = node.additive_expression_r->accept(*this);
-    bool is_int = promote(builder, &l_val, &r_val);
-    Value *cmp = nullptr;
-    switch (node.op) {
-    case OP_LT:
-        if (is_int) {
-            cmp = builder->create_icmp_lt(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_lt(l_val, r_val);
-        }
-        break;
-    case OP_LE:
-        if (is_int) {
-            cmp = builder->create_icmp_le(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_le(l_val, r_val);
-        }
-        break;
-    case OP_GE:
-        if (is_int) {
-            cmp = builder->create_icmp_ge(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_ge(l_val, r_val);
-        }
-        break;
-    case OP_GT:
-        if (is_int) {
-            cmp = builder->create_icmp_gt(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_gt(l_val, r_val);
-        }
-        break;
-    case OP_EQ:
-        if (is_int) {
-            cmp = builder->create_icmp_eq(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_eq(l_val, r_val);
-        }
-        break;
-    case OP_NEQ:
-        if (is_int) {
-            cmp = builder->create_icmp_ne(l_val, r_val);
-        } else {
-            cmp = builder->create_fcmp_ne(l_val, r_val);
-        }
-        break;
-    }
-
-    return builder->create_zext(cmp, INT32_T);
+    return nullptr; 
 }
 
 Value* CminusfBuilder::visit(ASTAdditiveExpression &node) {
-    if (node.additive_expression == nullptr) {
-        return node.term->accept(*this);
+    // TODO: This function is empty now.
+    // Add some code here.
+    
+    if (node.additive_expression == nullptr){
+        node.term->accept(*this);
     }
-
-    auto *l_val = node.additive_expression->accept(*this);
-    auto *r_val = node.term->accept(*this);
-    bool is_int = promote(builder, &l_val, &r_val);
-    Value *ret_val = nullptr;
-    switch (node.op) {
-    case OP_PLUS:
-        if (is_int) {
-            ret_val = builder->create_iadd(l_val, r_val);
-        } else {
-            ret_val = builder->create_fadd(l_val, r_val);
+    else{
+        node.additive_expression->accept(*this);
+        auto l_val = context.temp;
+        node.term->accept(*this);
+        auto r_val = context.temp;
+        bool is_int;
+        if (l_val->get_type() == r_val->get_type()){
+            is_int = l_val->get_type()->is_integer_type();
         }
-        break;
-    case OP_MINUS:
-        if (is_int) {
-            ret_val = builder->create_isub(l_val, r_val);
-        } else {
-            ret_val = builder->create_fsub(l_val, r_val);
+        else{
+            is_int = false;
+            if (l_val->get_type()->is_integer_type())
+                l_val = builder->create_sitofp(l_val, FLOAT_T);
+            else
+                r_val = builder->create_sitofp(r_val, FLOAT_T);
         }
-        break;
+        switch (node.op){
+        case OP_PLUS:
+            if (is_int)
+                context.temp = builder->create_iadd(l_val, r_val);
+            else
+                context.temp = builder->create_fadd(l_val, r_val);
+            break;
+        case OP_MINUS:
+            if (is_int)
+                context.temp = builder->create_isub(l_val, r_val);
+            else
+                context.temp = builder->create_fsub(l_val, r_val);
+            break;
+        }
     }
-    return ret_val;
+    return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTTerm &node) {
-    if (node.term == nullptr) {
-        return node.factor->accept(*this);
+    // TODO: This function is empty now.
+    // Add some code here.
+    if (node.term == nullptr){
+        node.factor->accept(*this);
     }
-
-    auto *l_val = node.term->accept(*this);
-    auto *r_val = node.factor->accept(*this);
-    bool is_int = promote(builder, &l_val, &r_val);
-
-    Value *ret_val = nullptr;
-    switch (node.op) {
-    case OP_MUL:
-        if (is_int) {
-            ret_val = builder->create_imul(l_val, r_val);
-        } else {
-            ret_val = builder->create_fmul(l_val, r_val);
+    else{
+        node.term->accept(*this);
+        auto l_val = context.temp;
+        node.factor->accept(*this);
+        auto r_val = context.temp;
+        bool is_int;
+        if (l_val->get_type() == r_val->get_type()){
+            is_int = l_val->get_type()->is_integer_type();
         }
-        break;
-    case OP_DIV:
-        if (is_int) {
-            ret_val = builder->create_isdiv(l_val, r_val);
-        } else {
-            ret_val = builder->create_fdiv(l_val, r_val);
+        else{
+            is_int = false;
+            if (l_val->get_type()->is_integer_type())
+                l_val = builder->create_sitofp(l_val, FLOAT_T);
+            else
+                r_val = builder->create_sitofp(r_val, FLOAT_T);
         }
-        break;
+        switch (node.op)
+        {
+        case OP_MUL:
+            if (is_int)
+                context.temp = builder->create_imul(l_val, r_val);
+            else
+                context.temp = builder->create_fmul(l_val, r_val);
+            break;
+        case OP_DIV:
+            if (is_int)
+                context.temp = builder->create_isdiv(l_val, r_val);
+            else
+                context.temp = builder->create_fdiv(l_val, r_val);
+            break;
+        }
     }
-    return ret_val;
+    return nullptr;
 }
 
 Value* CminusfBuilder::visit(ASTCall &node) {
-    auto *func = dynamic_cast<Function *>(scope.find(node.id));
+    // TODO: This function is empty now.
+    // Add some code here.
+    auto fun = static_cast<Function *>(scope.find(node.id));
     std::vector<Value *> args;
-    auto param_type = func->get_function_type()->param_begin();
-    for (auto &arg : node.args) {
-        auto *arg_val = arg->accept(*this);
-        if (!arg_val->get_type()->is_pointer_type() &&
-            *param_type != arg_val->get_type()) {
-            if (arg_val->get_type()->is_integer_type()) {
-                arg_val = builder->create_sitofp(arg_val, FLOAT_T);
-            } else {
-                arg_val = builder->create_fptosi(arg_val, INT32_T);
-            }
+    auto param_type = fun->get_function_type()->param_begin();
+    for (auto &arg : node.args){
+        arg->accept(*this);
+        if (!context.temp->get_type()->is_pointer_type() && *param_type != context.temp->get_type()){
+            if (context.temp->get_type()->is_integer_type())
+                context.temp = builder->create_sitofp(context.temp, FLOAT_T);
+            else
+                context.temp = builder->create_fptosi(context.temp, INT32_T);
         }
-        args.push_back(arg_val);
-        ++param_type;
+        args.push_back(context.temp);
+        param_type++;
     }
-
-    return builder->create_call(static_cast<Function *>(func), args);
+    context.temp = builder->create_call(static_cast<Function *>(fun), args);
+    return nullptr;
 }
